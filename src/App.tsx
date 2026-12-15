@@ -8,6 +8,7 @@ import {
 
 type AudioClip = {
   id: string; url: string; name: string; duration: number; start: number; sourceStart: number; waveform: number[];
+  volume: number; fadeIn: number; fadeOut: number;
 };
 type TimelineClip = {
   id: string;
@@ -98,6 +99,7 @@ export default function App() {
 
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
+  const [selectedAudioId, setSelectedAudioId] = useState<string | null>(null);
   const [extractSourceOpen, setExtractSourceOpen] = useState(false);
   const [extractingAudio, setExtractingAudio] = useState(false);
   const [extractStatus, setExtractStatus] = useState("");
@@ -497,6 +499,9 @@ export default function App() {
         const local = time - clip.start;
         if (playing && audioPlaybackAllowedRef.current && local >= 0 && local < clip.duration) {
           const target = clip.sourceStart + local;
+          const fadeInLevel = clip.fadeIn > 0 ? Math.min(1, local / clip.fadeIn) : 1;
+          const fadeOutLevel = clip.fadeOut > 0 ? Math.min(1, (clip.duration - local) / clip.fadeOut) : 1;
+          audio.volume = Math.max(0, Math.min(1, clip.volume * fadeInLevel * fadeOutLevel));
           if (audio.paused || Math.abs(audio.currentTime - target) > 0.28) { try { audio.currentTime = target; } catch { /* wait for metadata */ } }
           if (audio.paused) {
             const session = audioPlaybackSessionRef.current;
@@ -577,6 +582,40 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "fadeIn" | "fadeOut" | "start">>) => {
+    setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
+  };
+  const removeAudioClip = (id: string) => {
+    const removed = audioClips.find((item) => item.id === id);
+    setAudioClips((items) => items.filter((item) => item.id !== id));
+    if (selectedAudioId === id) setSelectedAudioId(null);
+    if (removed && !audioClips.some((item) => item.id !== id && item.url === removed.url)) {
+      URL.revokeObjectURL(removed.url);
+      objectUrlsRef.current.delete(removed.url);
+    }
+  };
+  const splitSelectedAudio = () => {
+    const selected = audioClips.find((item) => item.id === selectedAudioId);
+    if (!selected) return;
+    const splitAt = currentTime - selected.start;
+    if (splitAt < 0.12 || splitAt > selected.duration - 0.12) {
+      window.alert("ضع مؤشر التشغيل داخل مقطع الصوت لتقسيمه.");
+      return;
+    }
+    const leftWaveCount = Math.max(1, Math.round(selected.waveform.length * splitAt / selected.duration));
+    const rightId = crypto.randomUUID();
+    const right: AudioClip = {
+      ...selected, id: rightId, start: currentTime,
+      sourceStart: selected.sourceStart + splitAt,
+      duration: selected.duration - splitAt,
+      waveform: selected.waveform.slice(leftWaveCount), fadeIn: 0
+    };
+    setAudioClips((items) => items.flatMap((item) => item.id === selected.id ? [
+      { ...item, duration: splitAt, waveform: item.waveform.slice(0, leftWaveCount), fadeOut: 0 }, right
+    ] : [item]));
+    setSelectedAudioId(rightId);
+  };
+
   const addAudioAsset = async (file: File, extracted = false, durationFallback = 0, startAt = playheadTimeRef.current) => {
     if (!file.type.startsWith("audio/")) return;
     // Importing audio only places it on the timeline; it must never trigger playback.
@@ -590,8 +629,9 @@ export default function App() {
       if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
       let waveform: number[] = [];
       try { waveform = await createAudioWaveform(url); } catch { /* waveform is optional; retain the audio clip */ }
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform };
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform, volume: 1, fadeIn: 0, fadeOut: 0 };
       setAudioClips((previous) => [...previous, item]);
+      setSelectedAudioId(item.id);
       // Keep the Audio 1 workspace open so the newly extracted clip is visible.
       setAudioPanelOpen(true);
       setExtractSourceOpen(false);
@@ -1085,7 +1125,8 @@ export default function App() {
           {extractingAudio && <p className="audio-library-empty" role="status">{extractStatus || "جاري استخراج الصوت…"}</p>}
           {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
           <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
-          {audioClips.length ? audioClips.map((audio) => <div className="audio-library-item" key={audio.id}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={() => setAudioClips((items) => items.filter((item) => item.id !== audio.id))}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
+          {audioClips.length ? audioClips.map((audio) => <div className={`audio-library-item ${selectedAudioId === audio.id ? "selected" : ""}`} key={audio.id} onClick={() => setSelectedAudioId(audio.id)}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={(event) => { event.stopPropagation(); removeAudioClip(audio.id); }}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
+          {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-edit-controls"><div className="audio-edit-heading"><strong>تعديل المقطع</strong><span>{selected.name}</span></div><label>مستوى الصوت <b>{Math.round(selected.volume * 100)}%</b><input type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })} /></label><label>تلاشي البداية <b>{selected.fadeIn.toFixed(1)}s</b><input type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })} /></label><label>تلاشي النهاية <b>{selected.fadeOut.toFixed(1)}s</b><input type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeOut} onChange={(event) => updateAudioClip(selected.id, { fadeOut: Number(event.target.value) })} /></label><div className="audio-edit-actions"><button onClick={splitSelectedAudio}>تقسيم عند المؤشر</button><button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}>حذف المقطع</button></div></div>; })()}
         </div>
       </div>}
       <section className="timeline-panel">
@@ -1112,7 +1153,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className="audio-clip timeline-audio-clip imported-audio-clip" key={audio.id} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} onClick={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                   </div>)}
