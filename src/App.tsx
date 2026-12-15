@@ -50,7 +50,9 @@ export default function App() {
   const ticks = useMemo(() => {
     if (!duration) return [0, 5, 10, 15, 20];
     const count = Math.ceil(duration / tickInterval);
-    return Array.from({ length: count + 1 }, (_, index) => index * tickInterval);
+    const marks = Array.from({ length: Math.floor(duration / tickInterval) + 1 }, (_, index) => index * tickInterval);
+    if (marks[marks.length - 1] < duration) marks.push(duration);
+    return marks;
   }, [duration, tickInterval]);
 
   const updatePlayhead = (time: number) => {
@@ -95,10 +97,7 @@ export default function App() {
     const video = videoRef.current;
     if (!video || !Number.isFinite(value)) return;
     const next = Math.max(0, Math.min(duration || 0, value));
-    try {
-      if (typeof video.fastSeek === "function" && !draggingRef.current) video.fastSeek(next);
-      else video.currentTime = next;
-    } catch { video.currentTime = next; }
+    video.currentTime = next;
     setCurrentTime(next);
     updatePlayhead(next);
   };
