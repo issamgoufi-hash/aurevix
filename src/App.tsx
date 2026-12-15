@@ -640,6 +640,10 @@ export default function App() {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
+    // Muted extraction playback is allowed by mobile browser autoplay policies.
+    // The Web Audio source below still routes the media signal into the recorder,
+    // not to the device speakers.
+    video.muted = true;
     video.src = url;
     let capturedStream: MediaStream | null = null;
     let extractionAudioContext: AudioContext | null = null;
