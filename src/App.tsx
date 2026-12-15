@@ -21,6 +21,7 @@ export default function App() {
   const [look, setLook] = useState<Look>("cinematic");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("");
   const [exportUrl, setExportUrl] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -61,7 +62,8 @@ export default function App() {
       return;
     }
     setBusy(true);
-    setStatus("يجري تجهيز الفيديو وتسجيل النسخة المحسّنة… اترك الصفحة مفتوحة حتى ينتهي التصدير.");
+    setProgress(0);
+    setStatus("جارٍ تجهيز الفيديو…");
     setExportUrl("");
     try {
       const width = 1080;
@@ -104,6 +106,8 @@ export default function App() {
           ctx.font = "bold 58px Arial";
           ctx.fillText(title.trim().slice(0, 48), width / 2, height - 170, 940);
         }
+        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+        if (duration) setProgress(Math.min(99, Math.floor((video.currentTime / duration) * 100)));
         rafRef.current = requestAnimationFrame(draw);
       };
       video.pause();
@@ -112,6 +116,7 @@ export default function App() {
         if (video.readyState >= 2) resolve();
         else video.onloadeddata = () => resolve();
       });
+      setStatus("جارٍ تطبيق التأثيرات وتسجيل الفيديو…");
       await video.play();
       recorder.start(250);
       draw();
@@ -123,8 +128,10 @@ export default function App() {
       const blob = await completed;
       const result = URL.createObjectURL(blob);
       setExportUrl(result);
-      setStatus("اكتمل التصدير. يمكنك مشاهدة النتيجة أو تنزيلها.");
+      setProgress(100);
+      setStatus("اكتملت المعالجة والتصدير. يمكنك مشاهدة النتيجة أو تنزيلها.");
     } catch (error) {
+      setProgress(0);
       setStatus(error instanceof Error ? error.message : "تعذر تصدير الفيديو.");
     } finally {
       setBusy(false);
@@ -214,7 +221,17 @@ export default function App() {
       <button disabled={!file || busy} onClick={() => void exportVideo()} style={{ ...styles.button, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, opacity: !file || busy ? .5 : 1, fontSize: 16 }}>
         <WandSparkles size={19}/> {busy ? "جارٍ إنشاء الفيديو…" : "أنشئ الفيديو المحسّن"}
       </button>
-      {status && <div role="status" style={{ ...styles.panel, marginTop: 13, color: "#dce0ed", fontSize: 13 }}>{status}</div>}
+      {status && <div role="status" style={{ ...styles.panel, marginTop: 13, color: "#dce0ed", fontSize: 13 }}>
+        <div>{status}</div>
+        {(busy || progress === 100) && <div style={{ marginTop: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 7, fontSize: 12 }}>
+            <span>{busy ? "تقدم معالجة الفيديو" : "اكتمل التصدير"}</span><strong>{progress}%</strong>
+          </div>
+          <div style={{ height: 10, width: "100%", background: "#303443", borderRadius: 20, overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div style={{ height: "100%", width: progress + "%", background: "#d8dbe7", borderRadius: 20, transition: "width .2s linear" }} />
+          </div>
+        </div>}
+      </div>}
       {exportUrl && <section style={{ ...styles.panel, marginTop: 16 }}>
         <div style={{ fontWeight: 800, marginBottom: 12 }}>النتيجة جاهزة</div>
         <video src={exportUrl} controls playsInline style={{ width: "100%", maxHeight: 440, borderRadius: 12, background: "#050506" }}/>
