@@ -4,7 +4,7 @@ import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputForm
 import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
-  SkipBack, SkipForward, Sparkles, Volume2, ZoomIn,
+  SkipBack, SkipForward, Sparkles, Volume2,
   WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal, Layers
 } from "lucide-react";
 
@@ -116,7 +116,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [imperativePlayback, setImperativePlayback] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(560);
-  const [zoom, setZoom] = useState(52);
+  const [zoom] = useState(52);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewFrameRef = useRef<HTMLDivElement>(null);
   const previewStageRef = useRef<HTMLDivElement>(null);
