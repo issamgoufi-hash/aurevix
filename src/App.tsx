@@ -214,6 +214,10 @@ export default function App() {
     const switchPlaybackItem = async (index: number, localTime: number) => {
       if (!container || !isCurrent() || transitionIndexRef.current === index) return false;
       transitionIndexRef.current = index;
+      // Freeze the outgoing clip on its last visible decoded frame before it can
+      // reach its media end and expose a black frame during the handoff.
+      const outgoingVideo = videoRef.current;
+      if (outgoingVideo && !outgoingVideo.paused) outgoingVideo.pause();
       const clip = positionedClips[index];
       if (!clip) return false;
       let incoming: HTMLVideoElement | HTMLImageElement;
