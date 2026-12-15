@@ -600,14 +600,15 @@ export default function App() {
     // every track and scrubs the preview. Only the trim handles own their gesture.
     const target = event.target as HTMLElement;
     const clipElement = event.currentTarget;
-    const rect = clipElement.getBoundingClientRect();
-    const localX = event.clientX - rect.left;
-    const edgeZone = Math.min(28, Math.max(18, rect.width * 0.12));
-    const mode = target.closest(".audio-trim-start") || (selectedAudioId === id && localX <= edgeZone)
-      ? "trim-start"
-      : target.closest(".audio-trim-end") || (selectedAudioId === id && localX >= rect.width - edgeZone)
-        ? "trim-end"
-        : requestedMode;
+    // Trim handles pass their intent explicitly; body touches can only select,
+    // scrub the timeline, or start a long-press move.
+    const mode = requestedMode === "trim-start" || requestedMode === "trim-end"
+      ? requestedMode
+      : target.closest(".audio-trim-start")
+        ? "trim-start"
+        : target.closest(".audio-trim-end")
+          ? "trim-end"
+          : "move";
     const isTrim = mode === "trim-start" || mode === "trim-end";
     if (isTrim) {
       event.stopPropagation();
@@ -1226,8 +1227,8 @@ export default function App() {
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
-                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start"><span /></div>
-                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end"><span /></div>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")}><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")}><span /></div>
                     </>}
                   </div>)}
                 </div>
