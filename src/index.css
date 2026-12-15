@@ -374,7 +374,7 @@ button.studio-card { cursor: pointer; width: 100%; }
 .timeline-media-clip > small { flex: 0 0 auto; }
 .image-timeline-clip { background: linear-gradient(90deg,#3b343f,#29242e); border-color: #8a719a; }
 .image-timeline-clip > img { width: 24px; height: 100%; object-fit: cover; flex: 0 0 24px; }
-.timeline-audio-clip { position: absolute; top: 0; overflow: hidden; white-space: nowrap; border-right: 1px solid #33333a; }
+.timeline-audio-clip { position: absolute; top: 0; overflow: hidden; white-space: nowrap; border-right: 1px solid #33333a; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .preview-image { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 @media (max-width: 680px) {
   .timeline-media-clip { gap: 3px; padding: 0 4px; }
