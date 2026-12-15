@@ -253,17 +253,19 @@ export default function App() {
         </div>
         <div className="timeline-content">
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
-          <div className="timeline-viewport" ref={timelineViewportRef}
-            onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-            <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
-              <div className="timeline-ruler" style={{ width: `${timelineContentWidth}px` }}>
-                {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${tick * pixelsPerSecond}px` }}><span>{formatTime(tick)}</span><i /></div>)}
-              </div>
-              <div className="timeline-track video-track" style={{ width: `${timelineContentWidth}px` }}>
-                {videoUrl ? <div className="video-clip"><Film size={13} /><span>{fileName}</span><small>{formatTime(duration)}</small></div> : <div className="empty-track">Import a video to begin editing</div>}
-              </div>
-              <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
-                {videoUrl ? <div className="audio-clip"><AudioLines size={13} /><span>Original clip audio</span></div> : <div className="audio-placeholder" />}
+          <div className="timeline-scroll-frame">
+            <div className="timeline-viewport" ref={timelineViewportRef}
+              onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+              <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
+                <div className="timeline-ruler" style={{ width: `${timelineContentWidth}px` }}>
+                  {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${tick * pixelsPerSecond}px` }}><span>{formatTime(tick)}</span><i /></div>)}
+                </div>
+                <div className="timeline-track video-track" style={{ width: `${timelineContentWidth}px` }}>
+                  {videoUrl ? <div className="video-clip"><Film size={13} /><span>{fileName}</span><small>{formatTime(duration)}</small></div> : <div className="empty-track">Import a video to begin editing</div>}
+                </div>
+                <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
+                  {videoUrl ? <div className="audio-clip"><AudioLines size={13} /><span>Original clip audio</span></div> : <div className="audio-placeholder" />}
+                </div>
               </div>
             </div>
             <div className="timeline-playhead"><div className="playhead-handle" /><div className="playhead-line" /></div>
