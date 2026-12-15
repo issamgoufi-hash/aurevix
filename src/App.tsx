@@ -567,6 +567,7 @@ export default function App() {
     video.preload = "auto";
     video.playsInline = true;
     video.src = url;
+    let capturedStream: MediaStream | null = null;
     try {
       await new Promise<void>((resolve, reject) => {
         video.onloadedmetadata = () => resolve();
@@ -580,8 +581,8 @@ export default function App() {
       });
       const capture = video.captureStream || video.mozCaptureStream;
       if (!capture || typeof MediaRecorder === "undefined") throw new Error("Audio extraction is not supported in this browser");
-      const captured = capture.call(video);
-      const audioTracks = captured.getAudioTracks();
+      capturedStream = capture.call(video);
+      const audioTracks = capturedStream.getAudioTracks();
       if (!audioTracks.length) throw new Error("This video has no audio track");
       const audioStream = new MediaStream(audioTracks);
       const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
@@ -603,6 +604,7 @@ export default function App() {
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
     } finally {
+      capturedStream?.getTracks().forEach((track) => track.stop());
       video.pause();
       video.src = "";
       video.load();
