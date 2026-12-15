@@ -16,6 +16,38 @@ type TimelineClip = {
 };
 const IMAGE_DURATION = 5;
 const clipDuration = (clip: TimelineClip) => clip.sourceEnd - clip.sourceStart;
+function insertClipAtTime(existing: TimelineClip[], incoming: TimelineClip, requestedTime: number) {
+  if (!existing.length) return [incoming];
+  const total = existing.reduce((sum, clip) => sum + clipDuration(clip), 0);
+  const at = Math.max(0, Math.min(requestedTime, total));
+  const next: TimelineClip[] = [];
+  let cursor = 0;
+  let inserted = false;
+  for (const clip of existing) {
+    const length = clipDuration(clip);
+    const end = cursor + length;
+    if (!inserted && at <= cursor + 0.0001) {
+      next.push(incoming, clip);
+      inserted = true;
+    } else if (!inserted && at < end - 0.0001) {
+      const offset = Math.max(0, Math.min(length, at - cursor));
+      if (offset > 0.0001) next.push({ ...clip, id: crypto.randomUUID(), sourceEnd: clip.sourceStart + offset });
+      next.push(incoming);
+      const rightStart = clip.sourceStart + offset;
+      if (clip.sourceEnd - rightStart > 0.0001) next.push({ ...clip, id: crypto.randomUUID(), sourceStart: rightStart });
+      inserted = true;
+    } else {
+      next.push(clip);
+      if (!inserted && Math.abs(at - end) <= 0.0001) {
+        next.push(incoming);
+        inserted = true;
+      }
+    }
+    cursor = end;
+  }
+  if (!inserted) next.push(incoming);
+  return next;
+}
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds)) return "00:00";
   const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -53,7 +85,7 @@ export default function App() {
   const scrubMovedRef = useRef(false);
   const seekFrameRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
-  const lastUiUpdateRef = useRef(0);
+  const playheadTimeRef = useRef(0);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -64,6 +96,7 @@ export default function App() {
     });
   }, [clips]);
   const duration = positionedClips.length ? positionedClips[positionedClips.length - 1].end : 0;
+  useEffect(() => { playheadTimeRef.current = currentTime; }, [currentTime]);
   const activeClip = positionedClips.find((clip, index) =>
     currentTime >= clip.start && (currentTime < clip.end || (index === positionedClips.length - 1 && currentTime <= clip.end))
   ) ?? null;
@@ -134,37 +167,19 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [playing, activeClip?.id, activeClip?.type, duration, positionedClips]);
 
-  const insertClipAtPlayhead = (newClip: TimelineClip) => {
+  const insertImportedClips = (incoming: TimelineClip[]) => {
+    if (!incoming.length) return;
+    const insertionTime = playheadTimeRef.current;
     setClips((previous) => {
-      if (!previous.length) return [newClip];
-      let cursor = 0;
-      const result: TimelineClip[] = [];
-      let inserted = false;
-      const at = Math.max(0, currentTime);
-      for (const clip of previous) {
-        const length = clipDuration(clip);
-        const end = cursor + length;
-        if (!inserted && at <= cursor + 0.0001) {
-          result.push(newClip); inserted = true;
-        } else if (!inserted && at < end - 0.0001) {
-          const offset = at - cursor;
-          if (offset > 0.0001) result.push({ ...clip, id: crypto.randomUUID(), sourceEnd: clip.sourceStart + offset });
-          result.push(newClip);
-          const remaining = clip.sourceEnd - (clip.sourceStart + offset);
-          if (remaining > 0.0001) result.push({ ...clip, id: crypto.randomUUID(), sourceStart: clip.sourceStart + offset });
-          inserted = true;
-        } else {
-          result.push(clip);
-          if (!inserted && Math.abs(at - end) <= 0.0001) {
-            result.push(newClip); inserted = true;
-          }
-        }
-        cursor = end;
+      let result = previous;
+      let offset = 0;
+      for (const clip of incoming) {
+        result = insertClipAtTime(result, clip, insertionTime + offset);
+        offset += clipDuration(clip);
       }
-      if (!inserted) result.push(newClip);
       return result;
     });
-    setCurrentTime(Math.max(0, currentTime));
+    setCurrentTime(insertionTime);
     setPlaying(false);
     setStudioOpen(true);
   };
@@ -172,23 +187,28 @@ export default function App() {
   const importMedia = async (files?: FileList | null) => {
     if (!files?.length) return;
     setPlaying(false);
-    const selected = Array.from(files);
-    for (const file of selected) {
+    const incoming: TimelineClip[] = [];
+    for (const file of Array.from(files)) {
       if (!file.type.startsWith("video/") && !file.type.startsWith("image/")) continue;
       const url = URL.createObjectURL(file);
       objectUrlsRef.current.add(url);
       if (file.type.startsWith("image/")) {
-        insertClipAtPlayhead({ id: crypto.randomUUID(), url, name: file.name, type: "image", sourceStart: 0, sourceEnd: IMAGE_DURATION });
+        incoming.push({ id: crypto.randomUUID(), url, name: file.name, type: "image", sourceStart: 0, sourceEnd: IMAGE_DURATION });
       } else {
         try {
           const length = await readVideoDuration(url);
-          if (length > 0) insertClipAtPlayhead({ id: crypto.randomUUID(), url, name: file.name, type: "video", sourceStart: 0, sourceEnd: length });
-          else URL.revokeObjectURL(url);
+          if (length > 0) incoming.push({ id: crypto.randomUUID(), url, name: file.name, type: "video", sourceStart: 0, sourceEnd: length });
+          else {
+            URL.revokeObjectURL(url);
+            objectUrlsRef.current.delete(url);
+          }
         } catch {
           URL.revokeObjectURL(url);
+          objectUrlsRef.current.delete(url);
         }
       }
     }
+    insertImportedClips(incoming);
     if (fileRef.current) fileRef.current.value = "";
   };
 
