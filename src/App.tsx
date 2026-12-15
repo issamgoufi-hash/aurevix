@@ -5,7 +5,7 @@ import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
   SkipBack, SkipForward, Sparkles, Volume2, ZoomIn,
-  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal
+  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal, Layers
 } from "lucide-react";
 
 type AudioClip = {
@@ -1195,11 +1195,7 @@ export default function App() {
       <section className="timeline-panel">
         <div className="timeline-toolbar">
           <div className="timeline-title"><span>TIMELINE</span><small>{clips.length ? `${clips.length} clips` : "No clips yet"}</small></div>
-          <div className="timeline-actions">
-            <button className="timeline-add-button" onClick={() => fileRef.current?.click()} aria-label="Add media"><Plus size={16} /><span>Add</span></button>
-            <button disabled><Scissors size={16} /> Split</button>
-            <button onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!clips.length} aria-label="Zoom in"><ZoomIn size={16} /></button>
-          </div>
+          <div className="timeline-actions" aria-hidden="true" />
         </div>
         <div className="media-import-strip">
           <button className="media-import-fixed" onClick={() => fileRef.current?.click()} aria-label="رفع فيديو أو صور"><Plus size={18} /><span>إضافة</span></button>
@@ -1212,8 +1208,9 @@ export default function App() {
         </div>
         <div className="timeline-content">
           <div className="track-labels">
-            <div><Film size={14} /><span>Video 1</span></div>
+            <div className="video-track-label"><Film size={14} /><span>Video 1</span></div>
             <div className="audio-track-label"><AudioLines size={14} /><span>Audio 1</span><button className="audio-track-add" onClick={() => { setAudioPanelOpen(true); setExtractSourceOpen(false); }} aria-label="إضافة صوت"><Plus size={15} /></button></div>
+            <div className="layer-track-label"><Layers size={14} /><span>Layer 1</span><button className="layer-track-add" onClick={() => fileRef.current?.click()} aria-label="إضافة طبقة"><Plus size={14} /></button></div>
           </div>
           <div className="timeline-scroll-frame">
             <div className="timeline-viewport" ref={timelineViewportRef} onPointerDown={(event) => { if (!(event.target as HTMLElement).closest(".timeline-audio-clip, .audio-edit-dock")) { setSelectedAudioId(null); setAudioToolOpen(null); } startScrub(event); }} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={(event) => endScrub(event, true)}>
@@ -1237,7 +1234,8 @@ export default function App() {
                     </>}
                   </div>)}
                 </div>
-              </div>
+
+                <div className="timeline-track overlay-track" style={{ width: `${timelineContentWidth}px` }}><div className="overlay-track-placeholder"><Layers size={15} /><span>اسحب الوسائط هنا كطبقة إضافية</span></div></div>              </div>
             </div>
             <div className="timeline-playhead"><div className="playhead-handle" /><div className="playhead-line" /></div>
           </div>
