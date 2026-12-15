@@ -309,7 +309,9 @@ export default function App() {
       videoRef.current = incoming instanceof HTMLVideoElement ? incoming : null;
       currentIndex = index;
       transitionIndexRef.current = -1;
-      const globalTime = clip.start + Math.max(0, localTime);
+      const globalTime = incoming instanceof HTMLVideoElement
+        ? clip.start + Math.max(0, incoming.currentTime - clip.sourceStart)
+        : Math.max(clip.start, playheadTimeRef.current);
       playheadTimeRef.current = globalTime;
       setCurrentTime(globalTime);
 
@@ -333,27 +335,24 @@ export default function App() {
       const clip = positionedClips[currentIndex];
       if (!clip) { finish(); return; }
       let time: number;
-      if (clip.type === "video" && videoRef.current) {
+      if (transitionIndexRef.current !== -1) {
+        // Keep the timeline clock moving while the next media frame is being
+        // attached and decoded; never suspend the animation loop at a cut.
+        const delta = lastFrameTime ? Math.min((now - lastFrameTime) / 1000, 0.08) : 0;
+        time = playheadTimeRef.current + delta;
+      } else if (clip.type === "video" && videoRef.current) {
         time = clip.start + videoRef.current.currentTime - clip.sourceStart;
       } else {
         const delta = lastFrameTime ? Math.min((now - lastFrameTime) / 1000, 0.08) : 0;
         time = playheadTimeRef.current + delta;
       }
 
-      if (time >= clip.end - 0.025) {
+      if (time >= clip.end - 0.025 && transitionIndexRef.current === -1) {
         const nextIndex = currentIndex + 1;
         if (nextIndex >= positionedClips.length) { finish(); return; }
-        const nextClip = positionedClips[nextIndex];
-        // Keep the outgoing frame alive while the incoming clip is finalized.
-        // switchPlaybackItem pauses it only after the next frame is ready.
-        void switchPlaybackItem(nextIndex, 0).then((ready) => {
-          if (!ready || !isCurrent()) return;
-          playheadTimeRef.current = nextClip.start;
-          setCurrentTime(nextClip.start);
-          lastFrameTime = performance.now();
-          playbackFrameRef.current = requestAnimationFrame(tick);
-        });
-        return;
+        // Start the media handoff asynchronously, but keep this RAF loop alive.
+        // The incoming video is already playing behind the outgoing frame.
+        void switchPlaybackItem(nextIndex, 0);
       }
 
       playheadTimeRef.current = time;
