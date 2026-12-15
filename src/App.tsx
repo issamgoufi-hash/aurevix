@@ -629,10 +629,14 @@ export default function App() {
       try { length = await readAudioDuration(url); } catch { /* use the source video's known duration */ }
       if (!Number.isFinite(length) || length <= 0) length = durationFallback;
       if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
-      let waveform: number[] = [];
-      try { waveform = await createAudioWaveform(url); } catch { /* waveform is optional; retain the audio clip */ }
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform, volume: 1, fadeIn: 0, fadeOut: 0 };
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform: [], volume: 1, fadeIn: 0, fadeOut: 0 };
       setAudioClips((previous) => [...previous, item]);
+      // Add the extracted track immediately; waveform decoding must never delay extraction.
+      window.setTimeout(() => {
+        void createAudioWaveform(url).then((waveform) => {
+          setAudioClips((previous) => previous.map((clip) => clip.id === item.id ? { ...clip, waveform } : clip));
+        }).catch(() => {});
+      }, 250);
       // Keep the Audio 1 workspace open so the newly extracted clip is visible.
       setAudioPanelOpen(true);
       setExtractSourceOpen(false);
@@ -702,7 +706,7 @@ export default function App() {
       }
 
       const output = new Output({
-        format: new Mp4OutputFormat(),
+        format: new Mp4OutputFormat({ fastStart: false }),
         target: new BufferTarget(),
       });
       const trimNeeded = startAt > 0.001 || endAt < audioDuration - 0.05;
