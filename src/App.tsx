@@ -618,10 +618,11 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     suppressAudioClickRef.current = false;
-    // Capture every audio gesture on the stable clip container, never on the
-    // moving trim handle. The handle changes position/size during trimming;
-    // capturing it can retarget/loss the gesture as React updates the clip.
-    const captureTarget = clipElement.closest<HTMLDivElement>(".timeline-audio-clip") ?? clipElement;
+    // Keep trim pointer events on the handle that owns the trim handlers.
+    // Body gestures still capture on the stable clip container.
+    const captureTarget = isTrim
+      ? clipElement
+      : clipElement.closest<HTMLDivElement>(".timeline-audio-clip") ?? clipElement;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
