@@ -287,3 +287,27 @@ button.studio-card { cursor: pointer; width: 100%; }
   .timeline-track { height: 26px; }
   .track-labels div { height: 26px; }
 }
+
+
+/* Minimal preview surface: remove the unused top gap and decorative frame. */
+.preview-panel { padding-top: 4px; }
+.preview-heading { margin-bottom: 4px; }
+.preview-stage {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+@media (max-width: 680px) {
+  .preview-panel {
+    padding: 0 4px 1px;
+    gap: 0;
+  }
+  .preview-heading { display: none; }
+  .preview-stage {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .editor-workspace { gap: 0; }
+  .editor-main { padding: 0; }
+}
