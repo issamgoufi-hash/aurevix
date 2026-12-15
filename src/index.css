@@ -1289,7 +1289,8 @@ button.studio-card { cursor: pointer; width: 100%; }
   .layer-track-label { height: 44px; min-height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 5px; color: #bcbcc5; font-size: 9px; border-top: 1px solid #303037; }
   .layer-track-add { width: 18px; height: 18px; margin-inline-start: auto; display: grid; place-items: center; border: 1px solid #55555e; border-radius: 4px; background: #f5f5f5; color: #151519; }
   .overlay-track-placeholder { height: 100%; display: flex; align-items: center; gap: 7px; padding-inline: 10px; color: #74747e; font-size: 9px; pointer-events: none; }
-  .timeline-actions { display: none !important; }
+  .timeline-actions { display: flex !important; align-items: center; gap: 6px; }
+
 }
 
 
