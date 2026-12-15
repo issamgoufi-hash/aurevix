@@ -1192,6 +1192,7 @@ export default function App() {
         {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-edit-dock" onPointerDown={(event) => event.stopPropagation()}>
           {audioToolOpen === null ? <div className="audio-edit-tools" role="toolbar" aria-label="أدوات مقطع الصوت">
             <button onClick={splitSelectedAudio}><Scissors size={19}/><span>تقسيم</span></button>
+            <button onClick={() => setAudioToolOpen("trim")}><Crop size={19}/><span>قص الأطراف</span></button>
             <button onClick={() => setAudioToolOpen("fade")}><AudioWaveform size={19}/><span>التدرج</span></button>
             <button onClick={() => setAudioToolOpen("volume")}><Volume2 size={19}/><span>مستوى الصوت</span></button>
             <button onClick={() => setAudioToolOpen("effects")}><WandSparkles size={19}/><span>مؤثرات الصوت</span></button>
