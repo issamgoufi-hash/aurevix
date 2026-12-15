@@ -134,6 +134,42 @@ export default function App() {
 
   return <main style={styles.page} dir="rtl">
     <div style={styles.shell}>
+    <style>{`
+      @media (max-width: 600px) {
+        html, body, #root { height: 100%; overflow: hidden; }
+        main[dir="rtl"] { height: 100svh !important; min-height: 0 !important; padding: 8px 10px !important; overflow: hidden !important; }
+        main[dir="rtl"] > div { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+        main[dir="rtl"] header { flex: 0 0 42px; margin: 0 0 2px !important; }
+        main[dir="rtl"] header > div:first-child > div:first-child { width: 34px !important; height: 34px !important; }
+        main[dir="rtl"] header > div:first-child > div:last-child > div:first-child { font-size: 17px !important; }
+        main[dir="rtl"] > div > section:first-of-type { flex: 0 0 auto; margin: 0 !important; }
+        main[dir="rtl"] > div > section:first-of-type > div { font-size: 21px !important; line-height: 1.2 !important; margin-bottom: 3px !important; }
+        main[dir="rtl"] > div > section:first-of-type p { font-size: 10px !important; line-height: 1.35 !important; margin: 0; }
+        main[dir="rtl"] > div > section:nth-of-type(2),
+        main[dir="rtl"] > div > section:nth-of-type(3) { padding: 9px !important; margin: 0 !important; border-radius: 13px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) > div:first-child,
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:first-child { margin-bottom: 7px !important; font-size: 12px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) label { min-height: 44px !important; font-size: 11px !important; }
+        main[dir="rtl"] video { max-height: 17svh !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) > div[style*="margin-top: 15px"] { margin-top: 7px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) button { padding: 6px 9px !important; font-size: 10px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 5px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button { padding: 7px 5px !important; text-align: center !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:first-child { justify-content: center !important; font-size: 10px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:last-child { display: none; }
+        main[dir="rtl"] > div > section:nth-of-type(3) label { margin-top: 8px !important; font-size: 10px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
+        main[dir="rtl"] > div > button { flex: 0 0 46px; padding: 9px !important; font-size: 13px !important; }
+        main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin-top: 0 !important; padding: 8px !important; font-size: 10px !important; }
+        main[dir="rtl"] footer { display: none !important; }
+        main[dir="rtl"] canvas { display: none !important; }
+      }
+      @media (max-height: 700px) and (max-width: 600px) {
+        main[dir="rtl"] > div > section:first-of-type { display: none; }
+        main[dir="rtl"] video { max-height: 13svh !important; }
+        main[dir="rtl"] > div { gap: 5px; }
+      }
+    `}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ width: 42, height: 42, display: "grid", placeItems: "center", background: "#f4f4f5", color: "#101116", borderRadius: 13 }}><Film size={23}/></div>
