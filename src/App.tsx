@@ -764,19 +764,10 @@ export default function App() {
           <button className="rail-tool" disabled><Crop size={19} /><span>Adjust</span></button>
         </aside>
         <div className="editor-main">
-          <div className={`media-panel ${audioPanelOpen ? "audio-library-open" : ""}`}>
-            {audioPanelOpen ? <>
-              <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Audio</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
-              <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>ملف صوتي</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
-              <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>فصل الصوت وإضافته كمسار مستقل</small></span><Plus size={17} /></button>
-              {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
-              <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
-              {audioClips.length ? audioClips.map((audio) => <div className="audio-library-item" key={audio.id}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={() => setAudioClips((items) => items.filter((item) => item.id !== audio.id))}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
-            </> : <>
+          <div className="media-panel">
             <div className="panel-heading"><div><span className="panel-kicker">YOUR PROJECT</span><h2>Media</h2></div><button className="small-icon-button" onClick={() => fileRef.current?.click()} aria-label="Import media"><Plus size={18} /></button></div>
             <button className="import-tile" onClick={() => fileRef.current?.click()}><span className="import-icon"><FolderOpen size={22} /></span><strong>Import media</strong><small>Choose videos or images</small></button>
             {clips.map((clip) => <div className="media-file" key={clip.id}>{clip.type === "image" ? <ImageIcon size={16} /> : <Film size={16} />}<span title={clip.name}>{clip.name}</span></div>)}
-            </>}
           </div>
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
@@ -816,6 +807,16 @@ export default function App() {
           </div>
         </div>
       </section>
+      {audioPanelOpen && <div className="audio-panel-overlay" role="dialog" aria-modal="true" aria-label="Audio workspace">
+        <div className="audio-panel-card">
+          <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Audio</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
+          <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>ملف صوتي</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
+          <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>فصل الصوت وإضافته كمسار مستقل</small></span><Plus size={17} /></button>
+          {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
+          <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
+          {audioClips.length ? audioClips.map((audio) => <div className="audio-library-item" key={audio.id}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={() => setAudioClips((items) => items.filter((item) => item.id !== audio.id))}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
+        </div>
+      </div>}
       <section className="timeline-panel">
         <div className="timeline-toolbar">
           <div className="timeline-title"><span>TIMELINE</span><small>{clips.length ? `${clips.length} clips` : "No clips yet"}</small></div>
