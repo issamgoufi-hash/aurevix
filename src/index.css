@@ -615,3 +615,24 @@ button.studio-card { cursor: pointer; width: 100%; }
   color: #effff5;
   text-shadow: 0 1px 2px rgba(0,0,0,.5);
 }
+
+
+/* Audio clip selection and editing controls */
+.audio-library-item { cursor: pointer; border-radius: 6px; }
+.audio-library-item.selected { background: #25212e; border-color: #79649d; color: #fff; }
+.audio-edit-controls { margin-top: 12px; padding: 12px; border: 1px solid #393541; border-radius: 10px; background: #19171e; }
+.audio-edit-heading { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.audio-edit-heading strong { color: #eee; font-size: 11px; }
+.audio-edit-heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #85818d; font-size: 9px; }
+.audio-edit-controls label { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; margin: 10px 0; color: #c8c5ce; font-size: 10px; }
+.audio-edit-controls label b { color: #e2d4ff; font: 10px ui-monospace,monospace; }
+.audio-edit-controls input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: #b79ae8; }
+.audio-edit-actions { display: flex; gap: 8px; margin-top: 12px; }
+.audio-edit-actions button { flex: 1; min-height: 32px; border: 1px solid #51485f; border-radius: 7px; background: #2a2532; color: #eee; font-size: 10px; cursor: pointer; }
+.audio-edit-actions .audio-delete-button { border-color: #663b43; background: #321f24; color: #ffb8c1; }
+.timeline-audio-clip { pointer-events: auto; cursor: pointer; }
+.timeline-audio-clip.selected-audio-clip { outline: 2px solid #e1c9ff; outline-offset: -2px; box-shadow: 0 0 0 2px rgba(177,139,226,.25); }
+@media (max-width: 680px) {
+  .audio-edit-controls { padding: 10px; }
+  .audio-edit-actions button { font-size: 9px; }
+}
