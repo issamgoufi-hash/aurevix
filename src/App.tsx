@@ -641,10 +641,10 @@ export default function App() {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
-    // Do not mute the media element: some browsers propagate the muted state
-    // into the Web Audio capture graph and the extracted recording becomes silent.
-    // The source is connected only to MediaStreamDestination (never speakers). 
-    video.muted = false;
+    // Start muted so mobile browsers allow playback after the metadata awaits.
+    // Once playback has started, unmute into the Web Audio graph, which is routed
+    // only to MediaStreamDestination and is never connected to the speakers.
+    video.muted = true;
     video.src = url;
     let capturedStream: MediaStream | null = null;
     let extractionAudioContext: AudioContext | null = null;
@@ -687,6 +687,9 @@ export default function App() {
         try {
           await extractionAudioContext?.resume();
           await video.play();
+          // Unmute only after autoplay has been authorized; audio remains private
+          // because the MediaElementAudioSourceNode has no speaker destination.
+          video.muted = false;
         } catch (error) { finish(); reject(error); }
       });
       if (!blob.size) throw new Error("No audio data was captured");
