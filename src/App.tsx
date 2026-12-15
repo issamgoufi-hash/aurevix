@@ -251,20 +251,21 @@ export default function App() {
       // started and confirmed to have produced a real video frame.
       const outgoing = container.lastElementChild as HTMLElement | null;
       const incomingElement = incoming as HTMLElement;
-      // Center each clip using the same flex alignment as the original preview.
-      // The full-size layer crossfades while the media keeps its natural aspect ratio.
-      const incomingLayer = document.createElement("div");
-      incomingLayer.className = "playback-media-layer";
-      incomingLayer.style.opacity = "0";
-      incomingLayer.style.transition = "opacity 90ms linear";
-      incomingLayer.style.zIndex = "2";
-      incomingLayer.appendChild(incomingElement);
+      // Keep media as a direct child so the preview's original flex centering
+      // remains identical during playback and clip handoffs.
+      incomingElement.style.position = "absolute";
+      incomingElement.style.inset = "0";
+      incomingElement.style.opacity = "0";
+      incomingElement.style.transition = "opacity 90ms linear";
+      incomingElement.style.zIndex = "2";
       if (outgoing) {
+        outgoing.style.position = "absolute";
+        outgoing.style.inset = "0";
         outgoing.style.opacity = "1";
         outgoing.style.transition = "opacity 90ms linear";
         outgoing.style.zIndex = "1";
       }
-      container.appendChild(incomingLayer);
+      container.appendChild(incomingElement);
 
       if (incoming instanceof HTMLVideoElement) {
         try {
@@ -285,7 +286,7 @@ export default function App() {
           });
         } catch {
           incoming.pause();
-          incomingLayer.remove();
+          incomingElement.remove();
           if (isCurrent()) {
             setPlaying(false);
             setImperativePlayback(false);
@@ -296,7 +297,7 @@ export default function App() {
 
       if (!isCurrent() || transitionIndexRef.current !== index) {
         if (incoming instanceof HTMLVideoElement) incoming.pause();
-        incomingLayer.remove();
+        incomingElement.remove();
         return false;
       }
 
