@@ -106,6 +106,8 @@ export default function App() {
   const activeClipIndex = activeClip ? positionedClips.findIndex((clip) => clip.id === activeClip.id) : -1;
   const nextClip = activeClipIndex >= 0 ? positionedClips[activeClipIndex + 1] ?? null : null;
   const transitionClipRef = useRef<string | null>(null);
+  const nextClipVideoRef = useRef<HTMLVideoElement>(null);
+  const nextClipReadyRef = useRef<string | null>(null);
   const centerOffset = viewportWidth / 2;
   const timelineContentWidth = Math.max(1, duration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
@@ -157,16 +159,22 @@ export default function App() {
       // Switch just before the outgoing clip reaches its final frame. The next
       // source is preloaded below, avoiding a timeupdate-driven black interval.
       if (activeClip?.type === "video" && video && time >= activeClip.end - 0.10 && transitionClipRef.current !== activeClip.id) {
-        transitionClipRef.current = activeClip.id;
-        switchedClip = true;
-        if (nextClip) {
+        const nextVideoReady = nextClip?.type !== "video" || nextClipReadyRef.current === nextClip.id;
+        if (nextClip && !nextVideoReady) {
+          // Hold the outgoing final frame until the next video has decoded its first frame.
+          video.pause();
+        } else {
+          transitionClipRef.current = activeClip.id;
+          switchedClip = true;
+          if (nextClip) {
           playheadTimeRef.current = nextClip.start;
           setCurrentTime(nextClip.start);
-        } else {
-          playheadTimeRef.current = duration;
-          setCurrentTime(duration);
-          setPlaying(false);
-          video.pause();
+          } else {
+            playheadTimeRef.current = duration;
+            setCurrentTime(duration);
+            setPlaying(false);
+            video.pause();
+          }
         }
       }
       const viewport = timelineViewportRef.current;
@@ -362,11 +370,7 @@ export default function App() {
     if (!video) return;
     const sourceTime = video.currentTime;
     const global = activeClip.start + (sourceTime - activeClip.sourceStart);
-    if (sourceTime >= activeClip.sourceEnd - 0.10) {
-      const nextClip = positionedClips.find((clip) => clip.start >= activeClip.end - 0.0001);
-      if (nextClip) setCurrentTime(nextClip.start);
-      else { setCurrentTime(duration); setPlaying(false); video.pause(); }
-    } else if (!playing && Math.abs(global - playheadTimeRef.current) > 0.35) {
+    if (sourceTime < activeClip.sourceEnd - 0.10 && !playing && Math.abs(global - playheadTimeRef.current) > 0.35) {
       playheadTimeRef.current = Math.max(activeClip.start, Math.min(activeClip.end, global));
       setCurrentTime(playheadTimeRef.current);
     }
@@ -449,10 +453,13 @@ export default function App() {
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
                   }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => { if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek(); }} onPlay={() => setPlaying(true)} />
                 : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
-              {nextClip?.type === "video" && <video className="next-clip-preload" src={nextClip.url} preload="auto" muted playsInline aria-hidden="true" onLoadedMetadata={(event) => {
+              {nextClip?.type === "video" && <video key={nextClip.id} ref={nextClipVideoRef} className="next-clip-preload" data-clip-id={nextClip.id} src={nextClip.url} preload="auto" muted playsInline aria-hidden="true" onLoadedMetadata={(event) => {
                 const preloadVideo = event.currentTarget;
-                try { preloadVideo.currentTime = nextClip.sourceStart; } catch { /* wait for media metadata */ }
-              }} />}
+                try {
+                  preloadVideo.currentTime = nextClip.sourceStart;
+                  if (Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.01 && preloadVideo.readyState >= 2) nextClipReadyRef.current = nextClip.id;
+                } catch { /* wait for media metadata */ }
+              }} onLoadedData={() => { if (nextClipVideoRef.current?.dataset.clipId === nextClip.id && !nextClipVideoRef.current.seeking) nextClipReadyRef.current = nextClip.id; }} onSeeked={() => { if (nextClipVideoRef.current?.dataset.clipId === nextClip.id && nextClipVideoRef.current.readyState >= 2) nextClipReadyRef.current = nextClip.id; }} />}
             </div>
             <div className="playback-controls">
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
