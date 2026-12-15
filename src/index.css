@@ -436,3 +436,16 @@ button.studio-card { cursor: pointer; width: 100%; }
   transform: translateZ(0);
   backface-visibility: hidden;
 }
+
+
+/* Center playback media inside the preview during seamless clip handoffs. */
+.preview-stage .playback-preview-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-stage .preview-playback-media {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
