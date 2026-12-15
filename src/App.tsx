@@ -1204,10 +1204,10 @@ export default function App() {
         <div className="media-import-strip">
           <button className="media-import-fixed" onClick={() => fileRef.current?.click()} aria-label="رفع فيديو أو صور"><Plus size={18} /><span>إضافة</span></button>
           <div className="media-import-items">
-            {clips.map((clip) => <button className="media-import-item" key={clip.id} onClick={() => fileRef.current?.click()} title={clip.name}>
+            {clips.map((clip) => <div className="media-import-item" key={clip.id} title={clip.name}>
               {clip.type === "image" ? <img src={clip.url} alt="" /> : <Film size={15} />}
               <span>{clip.name}</span>
-            </button>)}
+            </div>)}
           </div>
         </div>
         <div className="timeline-content">
