@@ -590,7 +590,8 @@ export default function App() {
       try { waveform = await createAudioWaveform(url); } catch { /* waveform is optional; retain the audio clip */ }
       const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform };
       setAudioClips((previous) => [...previous, item]);
-      setAudioPanelOpen(true);
+      // Close the audio workspace after import so the Audio 1 timeline is immediately visible.
+      setAudioPanelOpen(false);
       setExtractSourceOpen(false);
       setPlaying(false);
     } catch {
@@ -640,10 +641,10 @@ export default function App() {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
-    // Muted extraction playback is allowed by mobile browser autoplay policies.
-    // The Web Audio source below still routes the media signal into the recorder,
-    // not to the device speakers.
-    video.muted = true;
+    // Do not mute the media element: some browsers propagate the muted state
+    // into the Web Audio capture graph and the extracted recording becomes silent.
+    // The source is connected only to MediaStreamDestination (never speakers). 
+    video.muted = false;
     video.src = url;
     let capturedStream: MediaStream | null = null;
     let extractionAudioContext: AudioContext | null = null;
