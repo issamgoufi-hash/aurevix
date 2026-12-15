@@ -1276,3 +1276,18 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-track-add { width: 19px; height: 19px; flex-basis: 19px; }
   .audio-edit-tools button { flex: 0 0 62px; min-width: 62px; }
 }
+
+
+/* AUREVIX timeline refinement: taller video lane, unchanged audio lane, dedicated overlay lane. */
+@media (max-width: 680px) {
+  .timeline-content { height: auto !important; min-height: 0; }
+  .timeline-track.video-track { height: 62px !important; min-height: 62px !important; }
+  .timeline-track.audio-track { height: 42px !important; min-height: 42px !important; }
+  .timeline-track.overlay-track { height: 42px !important; min-height: 42px !important; margin-top: 2px; border: 1px dashed #45454d; border-radius: 5px; background: #17171b; }
+  .track-labels .video-track-label { height: 62px; min-height: 62px; }
+  .track-labels .audio-track-label { height: 42px; min-height: 42px; }
+  .layer-track-label { height: 44px; min-height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 5px; color: #bcbcc5; font-size: 9px; border-top: 1px solid #303037; }
+  .layer-track-add { width: 18px; height: 18px; margin-inline-start: auto; display: grid; place-items: center; border: 1px solid #55555e; border-radius: 4px; background: #f5f5f5; color: #151519; }
+  .overlay-track-placeholder { height: 100%; display: flex; align-items: center; gap: 7px; padding-inline: 10px; color: #74747e; font-size: 9px; pointer-events: none; }
+  .timeline-actions { display: none !important; }
+}
