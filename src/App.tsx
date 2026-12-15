@@ -596,34 +596,41 @@ export default function App() {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
   const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, requestedMode: "move" | "trim-start" | "trim-end" = "move") => {
-    event.stopPropagation();
-    event.preventDefault();
-    // Detect trim handles from the actual touch target at the clip container.
-    // This avoids mobile bubbling quirks that previously treated edge drags as clip moves.
+    // Body gestures must bubble to the timeline: a quick horizontal swipe scrolls
+    // every track and scrubs the preview. Only the trim handles own their gesture.
     const target = event.target as HTMLElement;
-    const mode = target.closest(".audio-trim-start") ? "trim-start"
-      : target.closest(".audio-trim-end") ? "trim-end"
-      : requestedMode;
+    const clipElement = event.currentTarget;
+    const rect = clipElement.getBoundingClientRect();
+    const localX = event.clientX - rect.left;
+    const edgeZone = Math.min(28, Math.max(18, rect.width * 0.12));
+    const mode = target.closest(".audio-trim-start") || (selectedAudioId === id && localX <= edgeZone)
+      ? "trim-start"
+      : target.closest(".audio-trim-end") || (selectedAudioId === id && localX >= rect.width - edgeZone)
+        ? "trim-end"
+        : requestedMode;
+    const isTrim = mode === "trim-start" || mode === "trim-end";
+    if (isTrim) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
     const clip = audioClips.find((item) => item.id === id);
     if (!clip) return;
     stopPlayback();
     suppressAudioClickRef.current = false;
-    // Capture every gesture on the clip so pointer movement stays continuous
-    // even after the trimmed edge changes the clip's width or position.
-    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
+    const captureTarget = clipElement.closest<HTMLDivElement>(".timeline-audio-clip") ?? clipElement;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
-      initialWaveform: clip.waveform, mode: mode === "move" ? "pending-move" : mode,
+      initialWaveform: clip.waveform, mode: isTrim ? mode : "pending-move",
       moved: false, longPressTimer: null,
     };
     audioDragRef.current = drag;
     captureTarget.setPointerCapture(event.pointerId);
-    // Match CapCut mobile: tapping selects; holding the body arms repositioning.
-    if (mode === "move") {
+    // A body press becomes a move only after the long-press delay.
+    if (!isTrim) {
       drag.longPressTimer = window.setTimeout(() => {
         if (audioDragRef.current === drag) drag.mode = "move";
-      }, 320);
+      }, 360);
     }
   };
   const moveAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
@@ -978,6 +985,11 @@ export default function App() {
   };
   const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (scrubPointerIdRef.current !== event.pointerId) return;
+    // Once a long press activates clip repositioning, the timeline must stay still.
+    // Pending/short body gestures remain available to scroll and scrub all tracks.
+    const audioGesture = audioDragRef.current;
+    if (audioGesture?.pointerId === event.pointerId &&
+      (audioGesture.mode === "move" || audioGesture.mode === "trim-start" || audioGesture.mode === "trim-end")) return;
     const dx = event.clientX - scrubStartXRef.current;
     const dy = event.clientY - scrubStartYRef.current;
     if (!scrubMovedRef.current) {
