@@ -28,6 +28,7 @@ export default function App() {
   const draggingRef = useRef(false);
   const scrubStartXRef = useRef(0);
   const scrubStartScrollLeftRef = useRef(0);
+  const scrubMovedRef = useRef(false);
   const seekFrameRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
   const lastVideoSeekRef = useRef(0);
@@ -152,15 +153,19 @@ export default function App() {
     if (viewport) viewport.scrollLeft = alignedScroll;
     scrubStartXRef.current = event.clientX;
     scrubStartScrollLeftRef.current = alignedScroll;
+    scrubMovedRef.current = false;
     queueSeek(initialTime);
   };
 
   const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     event.preventDefault();
+    const deltaX = event.clientX - scrubStartXRef.current;
+    if (Math.abs(deltaX) > 3) scrubMovedRef.current = true;
+    if (!scrubMovedRef.current) return;
     const nextScroll = Math.max(
       0,
-      Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - (event.clientX - scrubStartXRef.current))
+      Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
     );
     queueSeek(nextScroll / pixelsPerSecond);
   };
@@ -168,11 +173,20 @@ export default function App() {
   const endScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     event.preventDefault();
-    const nextScroll = Math.max(
-      0,
-      Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - (event.clientX - scrubStartXRef.current))
-    );
-    queueSeek(nextScroll / pixelsPerSecond);
+    const deltaX = event.clientX - scrubStartXRef.current;
+    if (Math.abs(deltaX) > 3) scrubMovedRef.current = true;
+    const nextScroll = scrubMovedRef.current
+      ? Math.max(0, Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX))
+      : scrubStartScrollLeftRef.current;
+    // Commit the final position synchronously before releasing the gesture,
+    // so a queued frame cannot move the playhead one extra step after touch-up.
+    if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
+    seekFrameRef.current = null;
+    pendingSeekRef.current = null;
+    const finalTime = nextScroll / pixelsPerSecond;
+    if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = nextScroll;
+    if (videoRef.current) videoRef.current.currentTime = finalTime;
+    setCurrentTime(finalTime);
     draggingRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
