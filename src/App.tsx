@@ -249,8 +249,22 @@ export default function App() {
     seekFrameRef.current = requestAnimationFrame(() => {
       seekFrameRef.current = null;
       if (pendingSeekRef.current !== null) {
-        setCurrentTime(pendingSeekRef.current);
+        const time = pendingSeekRef.current;
         pendingSeekRef.current = null;
+        playheadTimeRef.current = time;
+        // Drive the preview on the same animation frame as the finger,
+        // rather than waiting for a React effect after the timeline scroll.
+        const clip = positionedClips.find((item, index) =>
+          time >= item.start && (time < item.end || (index === positionedClips.length - 1 && time <= item.end))
+        );
+        const video = videoRef.current;
+        if (clip?.type === "video" && video && video.dataset.clipId === clip.id && video.readyState >= 2) {
+          const target = Math.min(clip.sourceEnd - 0.03, Math.max(clip.sourceStart, clip.sourceStart + time - clip.start));
+          if (Math.abs(video.currentTime - target) > 0.035) {
+            try { video.currentTime = target; } catch { /* wait for the next frame */ }
+          }
+        }
+        setCurrentTime(time);
       }
     });
   };
@@ -269,6 +283,7 @@ export default function App() {
       if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
       seekFrameRef.current = null;
       pendingSeekRef.current = null;
+      playheadTimeRef.current = finalTime;
       setCurrentTime(finalTime);
       if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = scrubLastScrollRef.current;
     }
@@ -364,7 +379,7 @@ export default function App() {
             <div className="preview-stage">
               {activeClip ? activeClip.type === "image"
                 ? <img className="preview-image" src={activeClip.url} alt={activeClip.name} />
-                : <video key={activeClip.id} ref={videoRef} src={activeClip.url} playsInline preload="auto" muted={muted} onLoadedMetadata={(event) => {
+                : <video key={activeClip.id} ref={videoRef} data-clip-id={activeClip.id} src={activeClip.url} playsInline preload="auto" muted={muted} onLoadedMetadata={(event) => {
                     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                     event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
