@@ -636,3 +636,64 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-edit-controls { padding: 10px; }
   .audio-edit-actions button { font-size: 9px; }
 }
+
+
+/* CapCut-like contextual toolbar: shown only after selecting an audio clip on Audio 1. */
+.audio-timeline-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 7px 10px;
+  margin: 5px 0 2px;
+  border: 1px solid #3c3548;
+  border-radius: 9px;
+  background: linear-gradient(180deg,#211d28,#17151c);
+  box-shadow: 0 5px 18px rgba(0,0,0,.24);
+}
+.audio-tool-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 1 155px;
+  min-width: 0;
+  color: #d9c6fa;
+  font-size: 10px;
+}
+.audio-tool-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-tool-close {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #aaa2b6;
+  font-size: 17px;
+  cursor: pointer;
+}
+.audio-tool-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 95px;
+  min-width: 70px;
+  color: #aaa5b2;
+  font-size: 9px;
+}
+.audio-tool-slider span { display: flex; justify-content: space-between; gap: 5px; }
+.audio-tool-slider b { color: #e5d5ff; font: 9px ui-monospace,monospace; }
+.audio-tool-slider input { width: 100%; min-width: 0; margin: 0; accent-color: #b79ae8; }
+.audio-timeline-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.audio-timeline-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 29px; padding: 0 9px; border: 1px solid #51485f; border-radius: 6px;
+  background: #30283a; color: #eee6fa; font-size: 9px; cursor: pointer;
+}
+.audio-timeline-actions .audio-delete-button { border-color: #663b43; background: #321f24; color: #ffb8c1; }
+.audio-library-item { cursor: default; }
+.audio-library-item.selected { background: transparent; border-color: #29292e; color: #bdbdc5; }
+@media (max-width: 680px) {
+  .audio-timeline-toolbar { flex-wrap: wrap; gap: 8px 10px; padding: 8px; }
+  .audio-tool-title { flex: 1 1 100%; }
+  .audio-tool-slider { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .audio-timeline-actions { margin-left: auto; }
+  .audio-timeline-actions button { min-height: 28px; padding: 0 8px; }
+}
