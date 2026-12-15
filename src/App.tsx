@@ -25,12 +25,15 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
-  const timelineInnerRef = useRef<HTMLDivElement>(null);
-  const playheadRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
-  const pendingSeekRef = useRef<number | null>(null);
   const seekFrameRef = useRef<number | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
+  const lastVideoSeekRef = useRef(0);
   const lastUiUpdateRef = useRef(0);
+  const pixelsPerSecond = 52;
+  const centerOffset = viewportWidth / 2;
+  const timelineContentWidth = Math.max(1, duration * pixelsPerSecond);
+  const timelineInnerWidth = timelineContentWidth + viewportWidth;
 
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
 
@@ -44,8 +47,6 @@ export default function App() {
     return () => observer.disconnect();
   }, [studioOpen]);
 
-  const timelineWidth = Math.max(320, viewportWidth);
-  const pixelsPerSecond = timelineWidth / 20;
   const tickInterval = duration > 1800 ? 300 : duration > 600 ? 60 : duration > 120 ? 15 : 5;
   const ticks = useMemo(() => {
     if (!duration) return [0, 5, 10, 15, 20];
@@ -54,12 +55,13 @@ export default function App() {
     return marks;
   }, [duration, tickInterval]);
 
-  const updatePlayhead = (time: number) => {
-    const x = duration > 0 ? Math.max(0, Math.min(timelineWidth, (time / duration) * timelineWidth)) : 0;
-    if (playheadRef.current) playheadRef.current.style.transform = `translate3d(${x}px,0,0)`;
+  const syncTimelineToTime = (time: number) => {
+    const viewport = timelineViewportRef.current;
+    if (!viewport) return;
+    viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * pixelsPerSecond;
   };
 
-  useEffect(() => { updatePlayhead(currentTime); }, [currentTime, duration, timelineWidth]);
+  useEffect(() => { syncTimelineToTime(currentTime); }, [currentTime, duration, viewportWidth]);
 
   useEffect(() => {
     if (!playing) return;
@@ -68,8 +70,8 @@ export default function App() {
       const video = videoRef.current;
       if (!video || video.paused || video.ended) return;
       const time = video.currentTime;
-      updatePlayhead(time);
-      if (now - lastUiUpdateRef.current > 90) {
+      syncTimelineToTime(time);
+      if (now - lastUiUpdateRef.current > 70) {
         setCurrentTime(time);
         lastUiUpdateRef.current = now;
       }
@@ -77,7 +79,7 @@ export default function App() {
     };
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [playing, duration, timelineWidth]);
+  }, [playing, duration, viewportWidth]);
 
   const importVideo = (file?: File) => {
     if (!file || !file.type.startsWith("video/")) return;
@@ -98,27 +100,34 @@ export default function App() {
     const next = Math.max(0, Math.min(duration || 0, value));
     video.currentTime = next;
     setCurrentTime(next);
-    updatePlayhead(next);
+    syncTimelineToTime(next);
+  };
+
+  const timeFromPointer = (clientX: number) => {
+    const viewport = timelineViewportRef.current;
+    if (!viewport || !duration) return 0;
+    const rect = viewport.getBoundingClientRect();
+    const xFromCenter = clientX - rect.left - rect.width / 2;
+    return Math.max(0, Math.min(duration, (viewport.scrollLeft + xFromCenter) / pixelsPerSecond));
   };
 
   const queueSeek = (value: number) => {
     pendingSeekRef.current = value;
+    const viewport = timelineViewportRef.current;
+    if (viewport) viewport.scrollLeft = value * pixelsPerSecond;
     if (seekFrameRef.current !== null) return;
-    seekFrameRef.current = requestAnimationFrame(() => {
+    seekFrameRef.current = requestAnimationFrame((now) => {
       seekFrameRef.current = null;
-      if (pendingSeekRef.current !== null) {
-        seek(pendingSeekRef.current);
-        pendingSeekRef.current = null;
+      const next = pendingSeekRef.current;
+      pendingSeekRef.current = null;
+      if (next === null) return;
+      setCurrentTime(next);
+      // Avoid flooding the decoder with a seek on every touch event.
+      if (now - lastVideoSeekRef.current >= 45 || !draggingRef.current) {
+        if (videoRef.current) videoRef.current.currentTime = next;
+        lastVideoSeekRef.current = now;
       }
     });
-  };
-
-  const timeFromPointer = (clientX: number) => {
-    const inner = timelineInnerRef.current;
-    if (!inner || !duration) return 0;
-    const rect = inner.getBoundingClientRect();
-    const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
-    return (x / rect.width) * duration;
   };
 
   const startScrub = (event: PointerEvent<HTMLDivElement>) => {
@@ -221,7 +230,7 @@ export default function App() {
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
             <div className="preview-stage">
-              {videoUrl ? <video ref={videoRef} src={videoUrl} playsInline preload="auto" muted={muted} onLoadedMetadata={(e) => { const d = e.currentTarget.duration || 0; setDuration(d); setCurrentTime(0); updatePlayhead(0); }} onTimeUpdate={(e) => { if (!playing && !draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onSeeking={(e) => { if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrentTime(duration); }} /> :
+              {videoUrl ? <video ref={videoRef} src={videoUrl} playsInline preload="auto" muted={muted} onLoadedMetadata={(e) => { const d = e.currentTarget.duration || 0; setDuration(d); setCurrentTime(0); syncTimelineToTime(0); }} onTimeUpdate={(e) => { if (!playing && !draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onSeeking={(e) => { if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrentTime(duration); syncTimelineToTime(duration); }} /> :
                 <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import a video to see it in the preview</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import video</button></div>}
             </div>
             <div className="playback-controls">
@@ -244,23 +253,23 @@ export default function App() {
         </div>
         <div className="timeline-content">
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
-          <div className="timeline-viewport" ref={timelineViewportRef}>
-            <div className="timeline-inner" ref={timelineInnerRef} style={{ width: `${timelineWidth}px` }}
-              onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
-              <div className="timeline-ruler">
-                {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${duration ? tick / duration * timelineWidth : tick * pixelsPerSecond}px` }}><span>{formatTime(tick)}</span><i /></div>)}
+          <div className="timeline-viewport" ref={timelineViewportRef}
+            onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+            <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
+              <div className="timeline-ruler" style={{ width: `${timelineContentWidth}px` }}>
+                {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${tick * pixelsPerSecond}px` }}><span>{formatTime(tick)}</span><i /></div>)}
               </div>
-              <div className="timeline-track video-track">
+              <div className="timeline-track video-track" style={{ width: `${timelineContentWidth}px` }}>
                 {videoUrl ? <div className="video-clip"><Film size={13} /><span>{fileName}</span><small>{formatTime(duration)}</small></div> : <div className="empty-track">Import a video to begin editing</div>}
               </div>
-              <div className="timeline-track audio-track">
+              <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
                 {videoUrl ? <div className="audio-clip"><AudioLines size={13} /><span>Original clip audio</span></div> : <div className="audio-placeholder" />}
               </div>
-              <div className="timeline-playhead" ref={playheadRef}><div className="playhead-handle" /><div className="playhead-line" /></div>
             </div>
+            <div className="timeline-playhead"><div className="playhead-handle" /><div className="playhead-line" /></div>
           </div>
         </div>
-        <div className="timeline-footer"><span>{videoUrl ? "Tap or drag anywhere on the timeline to seek" : "Import a video to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
+        <div className="timeline-footer"><span>{videoUrl ? "Drag the timeline beneath the fixed playhead" : "Import a video to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
       </section>
       <input ref={fileRef} className="hidden-file-input" type="file" accept="video/*" onChange={(e) => importVideo(e.target.files?.[0])} />
     </main>
