@@ -529,20 +529,25 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const addAudioAsset = async (file: File, extracted = false) => {
-    if (extracted ? !file.type.startsWith("video/") : !file.type.startsWith("audio/")) return;
+  const addAudioAsset = async (file: File, extracted = false, durationFallback = 0) => {
+    if (!file.type.startsWith("audio/")) return;
     // Importing audio only places it on the timeline; it must never trigger playback.
     audioPlaybackAllowedRef.current = false;
     stopPlayback();
     const url = URL.createObjectURL(file); objectUrlsRef.current.add(url);
     try {
-      const length = await readAudioDuration(url);
-      if (!length || !Number.isFinite(length)) throw new Error("Invalid media duration");
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name} — Extracted audio` : file.name, duration: length, start: Math.max(0, playheadTimeRef.current), sourceStart: 0 };
-      setAudioClips((previous) => [...previous, item]); setAudioPanelOpen(true); setExtractSourceOpen(false); setPlaying(false);
+      let length = 0;
+      try { length = await readAudioDuration(url); } catch { /* use the source video's known duration */ }
+      if (!Number.isFinite(length) || length <= 0) length = durationFallback;
+      if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, playheadTimeRef.current), sourceStart: 0 };
+      setAudioClips((previous) => [...previous, item]);
+      setAudioPanelOpen(true);
+      setExtractSourceOpen(false);
+      setPlaying(false);
     } catch {
       URL.revokeObjectURL(url); objectUrlsRef.current.delete(url);
-      window.alert("تعذر قراءة الملف. جرّب ملفاً صوتياً أو فيديو بصيغة مدعومة.");
+      window.alert("تعذر تجهيز الصوت المستخرج. جرّب فيديو بصيغة MP4 يحتوي على مسار صوتي.");
     }
     if (audioFileRef.current) audioFileRef.current.value = "";
     if (extractFileRef.current) extractFileRef.current.value = "";
@@ -589,20 +594,29 @@ export default function App() {
     video.playsInline = true;
     video.src = url;
     let capturedStream: MediaStream | null = null;
+    let extractionAudioContext: AudioContext | null = null;
     try {
       await new Promise<void>((resolve, reject) => {
         video.onloadedmetadata = () => resolve();
         video.onerror = () => reject(new Error("Unable to load video"));
         video.load();
       });
+      const sourceDuration = Math.max(0, (sourceEnd ?? video.duration) - sourceStart);
       video.currentTime = Math.max(0, sourceStart);
       await new Promise<void>((resolve) => {
         if (Math.abs(video.currentTime - sourceStart) < 0.05) resolve();
         else video.onseeked = () => resolve();
       });
-      const capture = video.captureStream || video.mozCaptureStream;
-      if (!capture || typeof MediaRecorder === "undefined") throw new Error("Audio extraction is not supported in this browser");
-      capturedStream = capture.call(video);
+      if (typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") {
+        throw new Error("Audio extraction is not supported in this browser");
+      }
+      // Route the video's audio into a private Web Audio recording stream, not the speakers.
+      // This lets the source video play for extraction without being audible to the user.
+      extractionAudioContext = new AudioContext();
+      const sourceNode = extractionAudioContext.createMediaElementSource(video);
+      const audioDestination = extractionAudioContext.createMediaStreamDestination();
+      sourceNode.connect(audioDestination);
+      capturedStream = audioDestination.stream;
       const audioTracks = capturedStream.getAudioTracks();
       if (!audioTracks.length) throw new Error("This video has no audio track");
       const audioStream = new MediaStream(audioTracks);
@@ -617,15 +631,21 @@ export default function App() {
         video.ontimeupdate = () => { if (sourceEnd !== undefined && video.currentTime >= sourceEnd - 0.04) finish(); };
         video.onended = finish;
         recorder.start(200);
-        try { await video.play(); } catch (error) { finish(); reject(error); }
+        try {
+          await extractionAudioContext?.resume();
+          await video.play();
+        } catch (error) { finish(); reject(error); }
       });
       if (!blob.size) throw new Error("No audio data was captured");
       const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.webm`, { type: blob.type || "audio/webm" });
-      await addAudioAsset(file);
+      await addAudioAsset(file, true, sourceDuration);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
     } finally {
       capturedStream?.getTracks().forEach((track) => track.stop());
+      if (extractionAudioContext && extractionAudioContext.state !== "closed") {
+        await extractionAudioContext.close().catch(() => {});
+      }
       video.pause();
       video.src = "";
       video.load();
