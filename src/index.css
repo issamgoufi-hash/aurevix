@@ -1110,3 +1110,14 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-tool-inline-actions { gap: 5px; }
   .audio-tool-inline-actions button { min-height: 34px; padding: 6px 8px; font-size: 9px; }
 }
+
+
+/* AUREVIX audio selection: keep clips clean and draggable until a deliberate tap selects them. */
+.timeline-audio-clip:not(.selected-audio-clip) {
+  outline: none;
+  box-shadow: none;
+}
+.timeline-audio-clip.selected-audio-clip {
+  outline: 2px solid #f0dcff;
+  outline-offset: -2px;
+}
