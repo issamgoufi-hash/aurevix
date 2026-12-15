@@ -26,6 +26,7 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
+  const scrubPointerIdRef = useRef<number | null>(null);
   const scrubStartXRef = useRef(0);
   const scrubStartYRef = useRef(0);
   const scrubStartScrollLeftRef = useRef(0);
@@ -151,34 +152,35 @@ export default function App() {
   };
 
   const startScrub = (event: PointerEvent<HTMLDivElement>) => {
-    if (!videoUrl || !duration) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    draggingRef.current = true;
-    if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
-    setPlaying(false);
+    if (!videoUrl || !duration || scrubPointerIdRef.current !== null) return;
 
-    // A tap must leave the timeline exactly where it was.
+    // Record the touch only. A press/tap must never move the timeline or pause playback.
+    scrubPointerIdRef.current = event.pointerId;
     const viewport = timelineViewportRef.current;
     scrubStartXRef.current = event.clientX;
     scrubStartYRef.current = event.clientY;
     scrubStartScrollLeftRef.current = viewport?.scrollLeft ?? currentTime * pixelsPerSecond;
     scrubLastScrollRef.current = scrubStartScrollLeftRef.current;
     scrubMovedRef.current = false;
+    draggingRef.current = false;
   };
 
   const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    event.preventDefault();
+    if (scrubPointerIdRef.current !== event.pointerId) return;
     const deltaX = event.clientX - scrubStartXRef.current;
     const deltaY = event.clientY - scrubStartYRef.current;
 
-    // Ignore touch jitter and vertical movement; lock only to a clear horizontal drag.
+    // Do not treat tiny finger drift or a vertical gesture as a timeline drag.
     if (!scrubMovedRef.current) {
-      if (Math.abs(deltaX) < 7 || Math.abs(deltaX) < Math.abs(deltaY) * 1.15) return;
+      if (Math.abs(deltaX) < 12 || Math.abs(deltaX) < Math.abs(deltaY) * 1.35) return;
       scrubMovedRef.current = true;
+      draggingRef.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
+      setPlaying(false);
     }
 
+    event.preventDefault();
     const nextScroll = Math.max(
       0,
       Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
@@ -188,22 +190,22 @@ export default function App() {
   };
 
   const endScrub = (event: PointerEvent<HTMLDivElement>, cancelled = false) => {
-    if (!draggingRef.current) return;
-    event.preventDefault();
+    if (scrubPointerIdRef.current !== event.pointerId) return;
 
-    // pointercancel may report an unrelated coordinate; keep the last valid drag position.
-    if (!cancelled && scrubMovedRef.current) {
-      const deltaX = event.clientX - scrubStartXRef.current;
-      const deltaY = event.clientY - scrubStartYRef.current;
-      if (Math.abs(deltaX) >= 7 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.15) {
-        scrubLastScrollRef.current = Math.max(
-          0,
-          Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
-        );
+    // pointerup only commits an actual horizontal drag; a tap leaves everything untouched.
+    if (draggingRef.current && scrubMovedRef.current) {
+      event.preventDefault();
+      if (!cancelled) {
+        const deltaX = event.clientX - scrubStartXRef.current;
+        const deltaY = event.clientY - scrubStartYRef.current;
+        if (Math.abs(deltaX) >= 12 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.35) {
+          scrubLastScrollRef.current = Math.max(
+            0,
+            Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
+          );
+        }
       }
-    }
 
-    if (scrubMovedRef.current) {
       const finalTime = scrubLastScrollRef.current / pixelsPerSecond;
       if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
       seekFrameRef.current = null;
@@ -215,6 +217,8 @@ export default function App() {
     }
 
     draggingRef.current = false;
+    scrubPointerIdRef.current = null;
+    scrubMovedRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -322,7 +326,7 @@ export default function App() {
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
           <div className="timeline-scroll-frame">
             <div className="timeline-viewport" ref={timelineViewportRef}
-              onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={endScrub}>
+              onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={(event) => endScrub(event, true)}>
               <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
                 <div className="timeline-ruler" style={{ width: `${timelineContentWidth}px` }}>
                   {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${tick * pixelsPerSecond}px` }}><span>{formatTime(tick)}</span><i /></div>)}
