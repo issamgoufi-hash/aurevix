@@ -616,9 +616,9 @@ export default function App() {
       updateAudioClip(id, { start: Math.max(0, drag.initialStart + delta) });
       return;
     }
-    const minimumLength = 0.12;
+    const minimumLength = 0.25;
     if (drag.mode === "trim-start") {
-      const trimDelta = Math.max(-drag.initialSourceStart, Math.min(delta, drag.initialDuration - minimumLength));
+      const trimDelta = Math.max(-Math.min(drag.initialSourceStart, drag.initialStart), Math.min(delta, drag.initialDuration - minimumLength));
       const nextDuration = drag.initialDuration - trimDelta;
       const nextSourceStart = drag.initialSourceStart + trimDelta;
       const firstBar = Math.floor(drag.initialWaveform.length * trimDelta / drag.initialDuration);
