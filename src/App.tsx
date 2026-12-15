@@ -101,7 +101,10 @@ export default function App() {
   const voiceRecorderRef = useRef<MediaRecorder | null>(null);
   const voiceStreamRef = useRef<MediaStream | null>(null);
   const voiceChunksRef = useRef<Blob[]>([]);
-  const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());  const fileRef = useRef<HTMLInputElement>(null);
+  const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());
+  // Audio tracks may play only after the user explicitly presses the preview Play button.
+  const audioPlaybackAllowedRef = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const objectUrlsRef = useRef(new Set<string>());
   const draggingRef = useRef(false);
@@ -443,7 +446,7 @@ export default function App() {
       for (const clip of audioClips) {
         const audio = elements.get(clip.id); if (!audio) continue;
         const local = time - clip.start;
-        if (playing && local >= 0 && local < clip.duration) {
+        if (playing && audioPlaybackAllowedRef.current && local >= 0 && local < clip.duration) {
           const target = clip.sourceStart + local;
           if (audio.paused || Math.abs(audio.currentTime - target) > 0.28) { try { audio.currentTime = target; } catch { /* wait for metadata */ } }
           if (audio.paused) void audio.play().catch(() => {});
@@ -518,7 +521,8 @@ export default function App() {
 
   const addAudioAsset = async (file: File, extracted = false) => {
     if (extracted ? !file.type.startsWith("video/") : !file.type.startsWith("audio/")) return;
-    // Adding an audio asset must never leave preview playback running.
+    // Importing audio only places it on the timeline; it must never trigger playback.
+    audioPlaybackAllowedRef.current = false;
     stopPlayback();
     const url = URL.createObjectURL(file); objectUrlsRef.current.add(url);
     try {
@@ -630,6 +634,9 @@ export default function App() {
   };
 
   const stopPlayback = () => {
+    // Revoke playback permission synchronously, before React state/effects update.
+    audioPlaybackAllowedRef.current = false;
+    for (const audio of audioElementsRef.current.values()) audio.pause();
     playbackTokenRef.current++;
     transitionIndexRef.current = -1;
     videoRef.current?.pause();
@@ -815,6 +822,8 @@ export default function App() {
       return;
     }
     const startTime = currentTime >= duration ? 0 : currentTime;
+    // Only this explicit user action authorizes timeline audio playback.
+    audioPlaybackAllowedRef.current = true;
     playheadTimeRef.current = startTime;
     setCurrentTime(startTime);
     setImperativePlayback(true);
