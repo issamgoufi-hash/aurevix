@@ -153,7 +153,6 @@ export default function App() {
       const time = activeClip?.type === "video" && video
         ? activeClip.start + video.currentTime - activeClip.sourceStart
         : playheadTimeRef.current;
-      const viewport = timelineViewportRef.current;
       // Switch just before the outgoing clip reaches its final frame. The next
       // source is preloaded below, avoiding a timeupdate-driven black interval.
       if (activeClip?.type === "video" && video && time >= activeClip.end - 0.10 && transitionClipRef.current !== activeClip.id) {
