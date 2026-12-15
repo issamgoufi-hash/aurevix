@@ -693,42 +693,49 @@ export default function App() {
       const chunks: Blob[] = [];
       setExtractStatus("جاري استخراج الصوت… انتظر حتى يكتمل الفيديو.");
       const blob = await new Promise<Blob>((resolve, reject) => {
-        let settled = false;
+        let stopping = false;
+        let finished = false;
         const cleanup = () => {
           video.removeEventListener("ended", finish);
           video.removeEventListener("timeupdate", checkEnd);
           window.clearTimeout(timeoutId);
         };
         const finish = () => {
-          if (settled) return;
-          settled = true;
+          if (stopping || finished) return;
+          stopping = true;
           cleanup();
-          if (recorder?.state === "recording") recorder.stop();
+          if (recorder!.state === "recording") recorder!.stop();
+          else {
+            finished = true;
+            reject(new Error("تعذر إكمال تسجيل الصوت."));
+          }
         };
         const checkEnd = () => {
           if (sourceEnd !== undefined && video.currentTime >= sourceEnd - 0.05) finish();
         };
         const timeoutId = window.setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            cleanup();
-            if (recorder?.state === "recording") recorder.stop();
-            reject(new Error("انتهت مهلة استخراج الصوت. جرّب فيديو أقصر أو بصيغة MP4."));
-          }
+          if (finished) return;
+          finished = true;
+          cleanup();
+          if (recorder!.state === "recording") recorder!.stop();
+          reject(new Error("انتهت مهلة استخراج الصوت. جرّب فيديو أقصر أو بصيغة MP4."));
         }, Math.min(Math.max(sourceDuration * 1000 + 12000, 20000), 15 * 60 * 1000));
-        recorder!.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+        recorder!.ondataavailable = (event) => {
+          if (event.data.size > 0) chunks.push(event.data);
+        };
         recorder!.onerror = () => {
-          if (settled) return;
-          settled = true;
+          if (finished) return;
+          finished = true;
           cleanup();
           reject(new Error("حدث خطأ أثناء تسجيل الصوت المستخرج."));
         };
         recorder!.onstop = () => {
-          if (!settled) {
-            settled = true;
-            cleanup();
-            resolve(new Blob(chunks, { type: recorder!.mimeType || "audio/webm" }));
-          }
+          if (finished) return;
+          finished = true;
+          cleanup();
+          const result = new Blob(chunks, { type: recorder!.mimeType || "audio/webm" });
+          if (result.size > 0) resolve(result);
+          else reject(new Error("لم يتم التقاط أي بيانات صوتية من الفيديو."));
         };
         video.addEventListener("ended", finish);
         video.addEventListener("timeupdate", checkEnd);
@@ -737,11 +744,12 @@ export default function App() {
             await extractionAudioContext!.resume();
             recorder!.start(250);
             await video.play();
-          } catch (error) {
-            settled = true;
+          } catch {
+            if (finished) return;
+            finished = true;
             cleanup();
             if (recorder!.state === "recording") recorder!.stop();
-            reject(error instanceof Error ? new Error("تعذر تشغيل الفيديو لاستخراج صوته. اضغط مرة أخرى واسمح بتشغيل الوسائط.") : new Error("تعذر بدء استخراج الصوت."));
+            reject(new Error("تعذر بدء استخراج الصوت. جرّب الضغط مرة أخرى."));
           }
         })();
       });
