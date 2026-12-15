@@ -708,3 +708,39 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-tool-slider { flex-basis: 104px; min-width: 104px; }
   .audio-timeline-actions button { min-height: 30px; padding: 0 9px; font-size: 9px; }
 }
+
+
+/* AUREVIX mobile audio editing: keep contextual tools below the tracks and enable clip dragging. */
+.audio-timeline-toolbar {
+  order: 3;
+  flex: 0 0 auto;
+  margin: 7px 0 5px;
+}
+.timeline-panel:has(.audio-timeline-toolbar) {
+  flex-basis: 238px;
+  min-height: 218px;
+}
+.timeline-audio-clip {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.timeline-audio-clip:active { cursor: grabbing; }
+@media (max-width: 680px) {
+  .timeline-panel:has(.audio-timeline-toolbar) {
+    flex-basis: 222px;
+    min-height: 205px;
+  }
+  .audio-timeline-toolbar {
+    min-height: 48px;
+    margin: 5px 0 3px;
+    gap: 8px;
+  }
+}
+@media (max-height: 650px) and (max-width: 680px) {
+  .timeline-panel:has(.audio-timeline-toolbar) {
+    flex-basis: 210px;
+    min-height: 196px;
+  }
+}
