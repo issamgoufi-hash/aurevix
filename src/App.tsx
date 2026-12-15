@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 
 type AudioClip = {
-  id: string; url: string; name: string; duration: number; start: number; sourceStart: number;
+  id: string; url: string; name: string; duration: number; start: number; sourceStart: number; waveform: number[];
 };
 type TimelineClip = {
   id: string;
@@ -57,6 +57,25 @@ function readAudioDuration(url: string) {
     audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
     audio.onerror = () => reject(new Error("Unable to read audio metadata")); audio.src = url;
   });
+}
+async function createAudioWaveform(url: string, bars = 72): Promise<number[]> {
+  const response = await fetch(url);
+  const buffer = await response.arrayBuffer();
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(buffer.slice(0));
+    const channel = decoded.getChannelData(0);
+    const samplesPerBar = Math.max(1, Math.floor(channel.length / bars));
+    return Array.from({ length: bars }, (_, index) => {
+      const from = index * samplesPerBar;
+      const to = Math.min(channel.length, from + samplesPerBar);
+      let peak = 0;
+      for (let i = from; i < to; i++) peak = Math.max(peak, Math.abs(channel[i]));
+      return Math.max(0.08, Math.min(1, peak));
+    });
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds)) return "00:00";
@@ -437,6 +456,33 @@ export default function App() {
     if (imperativePlayback && videoRef.current) videoRef.current.muted = muted;
   }, [muted, imperativePlayback]);
 
+  // Audio-only projects still need a moving playhead while the audio track plays.
+  useEffect(() => {
+    if (!playing || positionedClips.length > 0) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.min((now - last) / 1000, 0.08);
+      last = now;
+      const next = playheadTimeRef.current + delta;
+      const audioEnd = Math.max(0, ...audioClips.map((clip) => clip.start + clip.duration));
+      if (next >= audioEnd) {
+        playheadTimeRef.current = audioEnd;
+        setCurrentTime(audioEnd);
+        setPlaying(false);
+        audioPlaybackAllowedRef.current = false;
+        return;
+      }
+      playheadTimeRef.current = next;
+      setCurrentTime(next);
+      const viewport = timelineViewportRef.current;
+      if (viewport && !draggingRef.current) viewport.scrollLeft = next * zoom;
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, positionedClips.length, audioClips, zoom]);
+
   // Keep independent audio clips synchronized with the editor playhead.
   useEffect(() => {
     const elements = new Map<string, HTMLAudioElement>();
@@ -529,7 +575,7 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const addAudioAsset = async (file: File, extracted = false, durationFallback = 0) => {
+  const addAudioAsset = async (file: File, extracted = false, durationFallback = 0, startAt = playheadTimeRef.current) => {
     if (!file.type.startsWith("audio/")) return;
     // Importing audio only places it on the timeline; it must never trigger playback.
     audioPlaybackAllowedRef.current = false;
@@ -540,7 +586,9 @@ export default function App() {
       try { length = await readAudioDuration(url); } catch { /* use the source video's known duration */ }
       if (!Number.isFinite(length) || length <= 0) length = durationFallback;
       if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, playheadTimeRef.current), sourceStart: 0 };
+      let waveform: number[] = [];
+      try { waveform = await createAudioWaveform(url); } catch { /* waveform is optional; retain the audio clip */ }
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform };
       setAudioClips((previous) => [...previous, item]);
       setAudioPanelOpen(true);
       setExtractSourceOpen(false);
@@ -588,7 +636,7 @@ export default function App() {
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
   };
 
-  const extractAudioFromVideo = async (url: string, name: string, sourceStart = 0, sourceEnd?: number, revokeSource = false) => {
+  const extractAudioFromVideo = async (url: string, name: string, sourceStart = 0, sourceEnd?: number, revokeSource = false, timelineStart = playheadTimeRef.current) => {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
@@ -638,7 +686,7 @@ export default function App() {
       });
       if (!blob.size) throw new Error("No audio data was captured");
       const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.webm`, { type: blob.type || "audio/webm" });
-      await addAudioAsset(file, true, sourceDuration);
+      await addAudioAsset(file, true, sourceDuration, timelineStart);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
     } finally {
@@ -655,7 +703,8 @@ export default function App() {
   const extractAudioFromProjectClip = (clip: TimelineClip) => {
     if (clip.type !== "video") return;
     setExtractSourceOpen(false);
-    void extractAudioFromVideo(clip.url, clip.name, clip.sourceStart, clip.sourceEnd);
+    const timelineClip = positionedClips.find((item) => item.id === clip.id);
+    void extractAudioFromVideo(clip.url, clip.name, clip.sourceStart, clip.sourceEnd, false, timelineClip?.start ?? playheadTimeRef.current);
   };
   const extractAudioFromFile = (file: File) => {
     const url = URL.createObjectURL(file);
@@ -847,7 +896,7 @@ export default function App() {
     }
   };
   const togglePlayback = () => {
-    if (!clips.length) return;
+    if (!clips.length && !audioClips.length) return;
     if (playing) {
       stopPlayback();
       return;
@@ -943,7 +992,7 @@ export default function App() {
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
               <div className="transport">
                 <button aria-label="Go to start" onClick={() => seek(0)} disabled={!clips.length}><SkipBack size={17} /></button>
-                <button className="play-button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlayback} disabled={!clips.length}>{playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
+                <button className="play-button" aria-label={playing ? "Pause" : "Play"} onClick={togglePlayback} disabled={!clips.length && !audioClips.length}>{playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</button>
                 <button aria-label="Go to end" onClick={() => seek(duration)} disabled={!clips.length}><SkipForward size={17} /></button>
               </div>
               <button className="volume-button" aria-label="Toggle mute" onClick={() => setMuted((value) => !value)}><Volume2 size={17} /><span className="volume-label">{muted ? "Muted" : "Sound"}</span></button>
@@ -986,7 +1035,10 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className="audio-clip timeline-audio-clip imported-audio-clip" key={audio.id} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}><AudioLines size={11} /><span>{audio.name}</span></div>)}
+                  {audioClips.map((audio) => <div className="audio-clip timeline-audio-clip imported-audio-clip" key={audio.id} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                    <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
+                    <span className="audio-clip-name">{audio.name}</span>
+                  </div>)}
                 </div>
               </div>
             </div>
