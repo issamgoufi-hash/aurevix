@@ -312,7 +312,7 @@ export default function App() {
       <section className="timeline-panel">
         <div className="timeline-toolbar">
           <div className="timeline-title"><span>TIMELINE</span><small>{videoUrl ? "1 video clip" : "No clips yet"}</small></div>
-          <div className="timeline-actions"><button disabled={!videoUrl}><Scissors size={16} /> Split</button><button disabled={!videoUrl}><ZoomIn size={16} /></button></div>
+          <div className="timeline-actions"><button className="timeline-add-button" onClick={() => fileRef.current?.click()} aria-label="Add media"><Plus size={16} /><span>Add</span></button><button disabled={!videoUrl}><Scissors size={16} /> Split</button><button disabled={!videoUrl}><ZoomIn size={16} /></button></div>
         </div>
         <div className="timeline-content">
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
