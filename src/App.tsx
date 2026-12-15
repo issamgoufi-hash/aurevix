@@ -641,10 +641,11 @@ export default function App() {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
-    // Start muted so mobile browsers allow playback after the metadata awaits.
-    // Once playback has started, unmute into the Web Audio graph, which is routed
-    // only to MediaStreamDestination and is never connected to the speakers.
-    video.muted = true;
+    // Keep the media element unmuted: its audio is routed exclusively into
+    // MediaStreamDestination below, never to the speakers. Muting the element
+    // can also mute the Web Audio capture on mobile browsers.
+    video.muted = false;
+    video.volume = 1;
     video.src = url;
     let capturedStream: MediaStream | null = null;
     let extractionAudioContext: AudioContext | null = null;
@@ -673,8 +674,9 @@ export default function App() {
       const audioTracks = capturedStream.getAudioTracks();
       if (!audioTracks.length) throw new Error("This video has no audio track");
       const audioStream = new MediaStream(audioTracks);
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
-      const recorder = new MediaRecorder(audioStream, { mimeType });
+      const supportedMimeTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+      const mimeType = supportedMimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = mimeType ? new MediaRecorder(audioStream, { mimeType }) : new MediaRecorder(audioStream);
       const chunks: Blob[] = [];
       const blob = await new Promise<Blob>(async (resolve, reject) => {
         recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
@@ -687,9 +689,6 @@ export default function App() {
         try {
           await extractionAudioContext?.resume();
           await video.play();
-          // Unmute only after autoplay has been authorized; audio remains private
-          // because the MediaElementAudioSourceNode has no speaker destination.
-          video.muted = false;
         } catch (error) { finish(); reject(error); }
       });
       if (!blob.size) throw new Error("No audio data was captured");
