@@ -562,10 +562,62 @@ export default function App() {
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
   };
 
+  const extractAudioFromVideo = async (url: string, name: string, sourceStart = 0, sourceEnd?: number, revokeSource = false) => {
+    const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+    video.preload = "auto";
+    video.playsInline = true;
+    video.src = url;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error("Unable to load video"));
+        video.load();
+      });
+      video.currentTime = Math.max(0, sourceStart);
+      await new Promise<void>((resolve) => {
+        if (Math.abs(video.currentTime - sourceStart) < 0.05) resolve();
+        else video.onseeked = () => resolve();
+      });
+      const capture = video.captureStream || video.mozCaptureStream;
+      if (!capture || typeof MediaRecorder === "undefined") throw new Error("Audio extraction is not supported in this browser");
+      const captured = capture.call(video);
+      const audioTracks = captured.getAudioTracks();
+      if (!audioTracks.length) throw new Error("This video has no audio track");
+      const audioStream = new MediaStream(audioTracks);
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+      const recorder = new MediaRecorder(audioStream, { mimeType });
+      const chunks: Blob[] = [];
+      const blob = await new Promise<Blob>(async (resolve, reject) => {
+        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+        recorder.onerror = () => reject(new Error("Audio recording failed"));
+        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
+        const finish = () => { if (recorder.state === "recording") recorder.stop(); };
+        video.ontimeupdate = () => { if (sourceEnd !== undefined && video.currentTime >= sourceEnd - 0.04) finish(); };
+        video.onended = finish;
+        recorder.start(200);
+        try { await video.play(); } catch (error) { finish(); reject(error); }
+      });
+      if (!blob.size) throw new Error("No audio data was captured");
+      const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.webm`, { type: blob.type || "audio/webm" });
+      await addAudioAsset(file);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
+    } finally {
+      video.pause();
+      video.src = "";
+      video.load();
+      if (revokeSource) URL.revokeObjectURL(url);
+    }
+  };
   const extractAudioFromProjectClip = (clip: TimelineClip) => {
     if (clip.type !== "video") return;
-    const item: AudioClip = { id: crypto.randomUUID(), url: clip.url, name: `${clip.name} — Extracted audio`, duration: clipDuration(clip), start: Math.max(0, playheadTimeRef.current), sourceStart: clip.sourceStart };
-    setAudioClips((previous) => [...previous, item]); setAudioPanelOpen(true); setExtractSourceOpen(false); setPlaying(false);
+    setExtractSourceOpen(false);
+    void extractAudioFromVideo(clip.url, clip.name, clip.sourceStart, clip.sourceEnd);
+  };
+  const extractAudioFromFile = (file: File) => {
+    const url = URL.createObjectURL(file);
+    setExtractSourceOpen(false);
+    void extractAudioFromVideo(url, file.name, 0, undefined, true);
   };
 
   const stopPlayback = () => {
@@ -895,7 +947,7 @@ export default function App() {
       </section>
 
       <input ref={audioFileRef} className="hidden-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addAudioAsset(file); }} />
-      <input ref={extractFileRef} className="hidden-file-input" type="file" accept="video/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addAudioAsset(file, true); }} />      <input ref={fileRef} className="hidden-file-input" type="file" accept="video/*,image/*" multiple onChange={(event) => void importMedia(event.target.files)} />
+      <input ref={extractFileRef} className="hidden-file-input" type="file" accept="video/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) extractAudioFromFile(file); event.currentTarget.value = ""; }} />      <input ref={fileRef} className="hidden-file-input" type="file" accept="video/*,image/*" multiple onChange={(event) => void importMedia(event.target.files)} />
     </main>
   );
 }
