@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import {
-  Aperture, ArrowLeft, AudioLines, Clapperboard, Crop, Film, FolderOpen,
+  Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2,
   SkipBack, SkipForward, Sparkles, Volume2, ZoomIn, Image as ImageIcon
 } from "lucide-react";
@@ -79,7 +79,9 @@ export default function App() {
 
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
-  const [extractSourceOpen, setExtractSourceOpen] = useState(false);  const [clips, setClips] = useState<TimelineClip[]>([]);
+  const [extractSourceOpen, setExtractSourceOpen] = useState(false);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [clips, setClips] = useState<TimelineClip[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -96,6 +98,9 @@ export default function App() {
 
   const audioFileRef = useRef<HTMLInputElement>(null);
   const extractFileRef = useRef<HTMLInputElement>(null);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
   const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());  const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const objectUrlsRef = useRef(new Set<string>());
@@ -521,6 +526,42 @@ export default function App() {
     if (audioFileRef.current) audioFileRef.current.value = "";
     if (extractFileRef.current) extractFileRef.current.value = "";
   };
+  const startVoiceRecording = async () => {
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        window.alert("تسجيل الصوت غير مدعوم في هذا المتصفح.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceStreamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) voiceChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        stream.getTracks().forEach((track) => track.stop());
+        voiceStreamRef.current = null;
+        voiceRecorderRef.current = null;
+        setVoiceRecording(false);
+        if (blob.size > 0) {
+          const extension = blob.type.includes("mp4") ? "m4a" : "webm";
+          const file = new File([blob], `Voiceover-${Date.now()}.${extension}`, { type: blob.type });
+          void addAudioAsset(file);
+        }
+      };
+      voiceRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceRecording(true);
+    } catch {
+      window.alert("لم نتمكن من تشغيل الميكروفون. اسمح للموقع باستخدام الميكروفون ثم حاول مجدداً.");
+    }
+  };
+  const stopVoiceRecording = () => {
+    if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
+  };
+
   const extractAudioFromProjectClip = (clip: TimelineClip) => {
     if (clip.type !== "video") return;
     const item: AudioClip = { id: crypto.randomUUID(), url: clip.url, name: `${clip.name} — Extracted audio`, duration: clipDuration(clip), start: Math.max(0, playheadTimeRef.current), sourceStart: clip.sourceStart };
@@ -759,7 +800,7 @@ export default function App() {
       <section className="editor-workspace">
         <aside className="tool-rail">
           <button className="rail-tool active"><Film size={19} /><span>Media</span></button>
-          <button className={`rail-tool ${audioPanelOpen ? "active" : ""}`} onClick={() => { setAudioPanelOpen((open) => !open); setExtractSourceOpen(false); }}><AudioLines size={19} /><span>Audio</span></button>
+          <button className={`rail-tool music-tool ${audioPanelOpen ? "active" : ""}`} title="Music" aria-label="Open music tools" onClick={() => { setAudioPanelOpen((open) => !open); setExtractSourceOpen(false); }}><Music2 size={21} /><span>Music</span></button>
           <button className="rail-tool" disabled><Sparkles size={19} /><span>Effects</span></button>
           <button className="rail-tool" disabled><Crop size={19} /><span>Adjust</span></button>
         </aside>
@@ -809,8 +850,10 @@ export default function App() {
       </section>
       {audioPanelOpen && <div className="audio-panel-overlay" role="dialog" aria-modal="true" aria-label="Audio workspace">
         <div className="audio-panel-card">
-          <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Audio</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
-          <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>ملف صوتي</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
+          <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Music & Sound</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
+          <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><Music2 size={20} /></span><span><strong>إضافة موسيقى أو صوت</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
+          <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>اختيار فيديو من المشروع أو الجهاز</small></span><Plus size={17} /></button>
+          <button className={`audio-import-action voiceover-action ${voiceRecording ? "recording" : ""}`} onClick={voiceRecording ? stopVoiceRecording : startVoiceRecording}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>{voiceRecording ? "إيقاف التسجيل وإضافته" : "تسجيل تعليق صوتي"}</strong><small>{voiceRecording ? "التسجيل جارٍ… اضغط للإيقاف" : "سجّل صوتك مباشرة وأضفه إلى المسار"}</small></span><span className="record-indicator">{voiceRecording ? "●" : "REC"}</span></button>
           <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>فصل الصوت وإضافته كمسار مستقل</small></span><Plus size={17} /></button>
           {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
           <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
