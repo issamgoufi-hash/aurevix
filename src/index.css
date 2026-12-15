@@ -1291,9 +1291,3 @@ button.studio-card { cursor: pointer; width: 100%; }
   .overlay-track-placeholder { height: 100%; display: flex; align-items: center; gap: 7px; padding-inline: 10px; color: #74747e; font-size: 9px; pointer-events: none; }
   .timeline-actions { display: none !important; }
 }
-
-
-/* Keep the restored timeline controls visible on mobile. */
-@media (max-width: 680px) {
-  .timeline-actions { display: flex !important; align-items: center; gap: 6px; }
-}
