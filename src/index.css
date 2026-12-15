@@ -357,3 +357,27 @@ button.studio-card { cursor: pointer; width: 100%; }
     font-size: 9px;
   }
 }
+
+
+/* Multi-clip timeline: clips occupy their true sequential positions. */
+.timeline-track { overflow: hidden; }
+.video-track { overflow: visible; }
+.timeline-media-clip {
+  position: absolute;
+  top: 0;
+  min-width: 8px;
+  justify-content: flex-start;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.timeline-media-clip > span { min-width: 0; }
+.timeline-media-clip > small { flex: 0 0 auto; }
+.image-timeline-clip { background: linear-gradient(90deg,#3b343f,#29242e); border-color: #8a719a; }
+.image-timeline-clip > img { width: 24px; height: 100%; object-fit: cover; flex: 0 0 24px; }
+.timeline-audio-clip { position: absolute; top: 0; overflow: hidden; white-space: nowrap; border-right: 1px solid #33333a; }
+.preview-image { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+@media (max-width: 680px) {
+  .timeline-media-clip { gap: 3px; padding: 0 4px; }
+  .timeline-media-clip > img { width: 18px; flex-basis: 18px; }
+  .timeline-media-clip > small { display: none; }
+}
