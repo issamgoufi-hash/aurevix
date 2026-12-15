@@ -906,7 +906,7 @@ export default function App() {
     audioPlaybackAllowedRef.current = true;
     playheadTimeRef.current = startTime;
     setCurrentTime(startTime);
-    setImperativePlayback(true);
+    setImperativePlayback(clips.length > 0);
     setPlaying(true);
   };
   const goHome = () => {
