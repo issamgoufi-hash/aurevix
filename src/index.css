@@ -246,3 +246,44 @@ button.studio-card { cursor: pointer; width: 100%; }
 @media (max-width: 680px) {
   .timeline-scroll-frame > .timeline-playhead { top: 17px; }
 }
+
+
+/* Compact mobile editor: reclaim unused padding and keep both tracks visible. */
+@media (max-width: 680px) {
+  .preview-panel { padding: 6px 7px 2px; }
+  .preview-heading { margin-bottom: 4px; }
+  .playback-controls { height: 38px; flex-basis: 38px; }
+  .timeline-panel {
+    flex-basis: 176px;
+    min-height: 160px;
+    padding: 0 4px 4px;
+  }
+  .timeline-toolbar { height: 29px; }
+  .timeline-content {
+    height: 112px;
+    padding-top: 4px;
+  }
+  .track-labels {
+    width: 45px;
+    flex-basis: 45px;
+    padding-top: 18px;
+    gap: 4px;
+  }
+  .track-labels div {
+    height: 29px;
+    gap: 2px;
+    font-size: 7px;
+  }
+  .timeline-ruler { height: 19px; margin-bottom: 4px; }
+  .ruler-tick { height: 19px; }
+  .timeline-track { height: 29px; margin-bottom: 4px; }
+  .video-clip { gap: 5px; padding: 0 5px; font-size: 8px; }
+  .audio-clip { gap: 5px; padding: 0 5px; font-size: 8px; }
+  .timeline-footer { padding-top: 0; font-size: 7px; }
+}
+@media (max-height: 650px) and (max-width: 680px) {
+  .timeline-panel { flex-basis: 164px; min-height: 150px; }
+  .timeline-content { height: 100px; }
+  .timeline-track { height: 26px; }
+  .track-labels div { height: 26px; }
+}
