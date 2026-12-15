@@ -114,14 +114,6 @@ export default function App() {
     syncTimelineToTime(next);
   };
 
-  const timeFromPointer = (clientX: number) => {
-    const viewport = timelineViewportRef.current;
-    if (!viewport || !duration) return 0;
-    const rect = viewport.getBoundingClientRect();
-    const xFromCenter = clientX - rect.left - rect.width / 2;
-    return Math.max(0, Math.min(duration, (viewport.scrollLeft + xFromCenter) / pixelsPerSecond));
-  };
-
   const flushPendingVideoSeek = (force = false) => {
     const video = videoRef.current;
     const next = pendingVideoSeekRef.current;
