@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 type AudioClip = {
-  id: string; url: string; name: string; duration: number; start: number; sourceStart: number; waveform: number[];
+  id: string; url: string; name: string; duration: number; start: number; sourceStart: number; sourceDuration: number; waveform: number[]; sourceWaveform: number[];
   volume: number; fadeIn: number; fadeOut: number;
 };
 type TimelineClip = {
@@ -608,29 +608,38 @@ export default function App() {
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
     const deltaX = event.clientX - drag.startX;
-    if (!drag.moved && Math.abs(deltaX) < 3) return;
+    if (!drag.moved && Math.abs(deltaX) < 2) return;
     drag.moved = true;
     event.preventDefault();
     const delta = deltaX / zoom;
+    const clip = audioClips.find((item) => item.id === id);
+    if (!clip) return;
     if (drag.mode === "move") {
       updateAudioClip(id, { start: Math.max(0, drag.initialStart + delta) });
       return;
     }
+    // Preserve the full source so both trim handles can be pulled back out non-destructively.
     const minimumLength = 0.25;
+    const sourceDuration = clip.sourceDuration || (clip.sourceStart + clip.duration);
+    const sourceWaveform = clip.sourceWaveform.length ? clip.sourceWaveform : drag.initialWaveform;
+    const barsPerSecond = sourceWaveform.length / Math.max(sourceDuration, 0.001);
     if (drag.mode === "trim-start") {
       const trimDelta = Math.max(-Math.min(drag.initialSourceStart, drag.initialStart), Math.min(delta, drag.initialDuration - minimumLength));
-      const nextDuration = drag.initialDuration - trimDelta;
       const nextSourceStart = drag.initialSourceStart + trimDelta;
-      const firstBar = Math.floor(drag.initialWaveform.length * trimDelta / drag.initialDuration);
+      const nextDuration = drag.initialDuration - trimDelta;
+      const from = Math.max(0, Math.floor(nextSourceStart * barsPerSecond));
+      const to = Math.min(sourceWaveform.length, Math.ceil((nextSourceStart + nextDuration) * barsPerSecond));
       updateAudioClip(id, {
         start: Math.max(0, drag.initialStart + trimDelta),
         sourceStart: nextSourceStart, duration: nextDuration,
-        waveform: drag.initialWaveform.slice(Math.max(0, firstBar)),
+        waveform: sourceWaveform.slice(from, Math.max(from + 1, to)),
       });
     } else {
-      const nextDuration = Math.max(minimumLength, Math.min(drag.initialDuration, drag.initialDuration + delta));
-      const lastBar = Math.max(1, Math.ceil(drag.initialWaveform.length * nextDuration / drag.initialDuration));
-      updateAudioClip(id, { duration: nextDuration, waveform: drag.initialWaveform.slice(0, lastBar) });
+      const maxDuration = Math.max(minimumLength, sourceDuration - drag.initialSourceStart);
+      const nextDuration = Math.max(minimumLength, Math.min(maxDuration, drag.initialDuration + delta));
+      const from = Math.max(0, Math.floor(drag.initialSourceStart * barsPerSecond));
+      const to = Math.min(sourceWaveform.length, Math.ceil((drag.initialSourceStart + nextDuration) * barsPerSecond));
+      updateAudioClip(id, { duration: nextDuration, waveform: sourceWaveform.slice(from, Math.max(from + 1, to)) });
     }
   };
   const endAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
@@ -683,12 +692,12 @@ export default function App() {
       try { length = await readAudioDuration(url); } catch { /* use the source video's known duration */ }
       if (!Number.isFinite(length) || length <= 0) length = durationFallback;
       if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, waveform: [], volume: 1, fadeIn: 0, fadeOut: 0 };
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, sourceDuration: length, waveform: [], sourceWaveform: [], volume: 1, fadeIn: 0, fadeOut: 0 };
       setAudioClips((previous) => [...previous, item]);
       // Add the extracted track immediately; waveform decoding must never delay extraction.
       window.setTimeout(() => {
         void createAudioWaveform(url).then((waveform) => {
-          setAudioClips((previous) => previous.map((clip) => clip.id === item.id ? { ...clip, waveform } : clip));
+          setAudioClips((previous) => previous.map((clip) => clip.id === item.id ? { ...clip, waveform, sourceWaveform: waveform } : clip));
         }).catch(() => {});
       }, 250);
       // Keep the Audio 1 workspace open so the newly extracted clip is visible.
