@@ -603,11 +603,11 @@ export default function App() {
     setSelectedAudioId(id);
     setAudioToolOpen(null);
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
-    const drag = {
+    const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
-      initialWaveform: clip.waveform, mode: mode === "move" ? "pending-move" as const : mode,
-      moved: false, longPressTimer: null as number | null,
+      initialWaveform: clip.waveform, mode: mode === "move" ? "pending-move" : mode,
+      moved: false, longPressTimer: null,
     };
     audioDragRef.current = drag;
     captureTarget.setPointerCapture(event.pointerId);
