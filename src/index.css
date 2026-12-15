@@ -399,3 +399,18 @@ button.studio-card { cursor: pointer; width: 100%; }
 /* Keep the upcoming clip decoded and ready before the playhead reaches it. */
 .preview-stage { position: relative; }
 .next-clip-preload { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.001; pointer-events: none; }
+
+
+/* Hold the decoded incoming frame over the preview until the visible video is ready. */
+.preview-stage .transition-frame-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  background: #09090b;
+}
