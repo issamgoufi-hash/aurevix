@@ -134,13 +134,10 @@ export default function App() {
         if (duration) {
           const percent = Math.min(99, Math.floor((video.currentTime / duration) * 100));
           setProgress(percent);
-          if (percent >= 2) {
-            const elapsed = (Date.now() - exportStartedAt.current) / 1000;
-            const secondsLeft = Math.max(0, Math.ceil((elapsed / percent) * (100 - percent)));
-            const mins = Math.floor(secondsLeft / 60);
-            const secs = secondsLeft % 60;
-            setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
-          }
+          const secondsLeft = Math.max(0, Math.ceil(duration - video.currentTime));
+          const mins = Math.floor(secondsLeft / 60);
+          const secs = secondsLeft % 60;
+          setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
         }
         rafRef.current = requestAnimationFrame(draw);
       };
@@ -151,10 +148,21 @@ export default function App() {
         else video.onloadeddata = () => resolve();
       });
       setStatus("جارٍ تطبيق التأثيرات وتسجيل الفيديو…");
+      const totalDuration = Number.isFinite(video.duration) ? Math.ceil(video.duration) : 0;
+      if (totalDuration > 0) {
+        const mins = Math.floor(totalDuration / 60);
+        const secs = totalDuration % 60;
+        setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
+      } else {
+        setRemaining("جارٍ حساب الوقت…");
+      }
       await video.play();
       recorder.start(250);
       draw();
-      await new Promise<void>((resolve) => { video.onended = () => resolve(); });
+      await new Promise<void>((resolve) => {
+        video.onended = () => resolve();
+        video.onerror = () => resolve();
+      });
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       recorder.stop();
       video.pause();
