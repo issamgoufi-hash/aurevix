@@ -302,7 +302,7 @@ export default function App() {
       }
 
       // Reveal the new frame first; only then stop and remove the previous clip.
-      incomingLayer.style.opacity = "1";
+      incomingElement.style.opacity = "1";
       if (outgoing) {
         outgoing.style.opacity = "0";
         window.setTimeout(() => {
