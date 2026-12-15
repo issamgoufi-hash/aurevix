@@ -147,7 +147,7 @@ export default function App() {
   const desiredScrubTimeRef = useRef<number | null>(null);
   const lastScrubUiUpdateRef = useRef(0);
   const scrubClipIdRef = useRef<string | null>(null);
-  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; moved: boolean } | null>(null);
+  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "move" | "trim-start" | "trim-end"; moved: boolean } | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -585,42 +585,61 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "fadeIn" | "fadeOut" | "start">>) => {
+  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform">>) => {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
-  const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
+  const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, mode: "move" | "trim-start" | "trim-end" = "move") => {
     event.stopPropagation();
     event.preventDefault();
     const clip = audioClips.find((item) => item.id === id);
     if (!clip) return;
+    stopPlayback();
     setSelectedAudioId(id);
+    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     audioDragRef.current = {
-      id,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      initialStart: clip.start,
-      moved: false,
+      id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
+      initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
+      initialWaveform: clip.waveform, mode, moved: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    captureTarget.setPointerCapture(event.pointerId);
   };
   const moveAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
     const deltaX = event.clientX - drag.startX;
-    if (!drag.moved && Math.abs(deltaX) < 4) return;
+    if (!drag.moved && Math.abs(deltaX) < 3) return;
     drag.moved = true;
     event.preventDefault();
-    updateAudioClip(id, { start: Math.max(0, drag.initialStart + deltaX / zoom) });
+    const delta = deltaX / zoom;
+    if (drag.mode === "move") {
+      updateAudioClip(id, { start: Math.max(0, drag.initialStart + delta) });
+      return;
+    }
+    const minimumLength = 0.12;
+    if (drag.mode === "trim-start") {
+      const trimDelta = Math.max(-drag.initialSourceStart, Math.min(delta, drag.initialDuration - minimumLength));
+      const nextDuration = drag.initialDuration - trimDelta;
+      const nextSourceStart = drag.initialSourceStart + trimDelta;
+      const firstBar = Math.floor(drag.initialWaveform.length * trimDelta / drag.initialDuration);
+      updateAudioClip(id, {
+        start: Math.max(0, drag.initialStart + trimDelta),
+        sourceStart: nextSourceStart, duration: nextDuration,
+        waveform: drag.initialWaveform.slice(Math.max(0, firstBar)),
+      });
+    } else {
+      const nextDuration = Math.max(minimumLength, Math.min(drag.initialDuration, drag.initialDuration + delta));
+      const lastBar = Math.max(1, Math.ceil(drag.initialWaveform.length * nextDuration / drag.initialDuration));
+      updateAudioClip(id, { duration: nextDuration, waveform: drag.initialWaveform.slice(0, lastBar) });
+    }
   };
   const endAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
     audioDragRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
+    if (captureTarget.hasPointerCapture(event.pointerId)) captureTarget.releasePointerCapture(event.pointerId);
   };
   const removeAudioClip = (id: string) => {
     const removed = audioClips.find((item) => item.id === id);
@@ -1129,10 +1148,14 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedAudioId(null); }} style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id)} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
-                  </div>)}
+                    {selectedAudioId === audio.id && <>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
+                    </>}
+                  </div>}
                 </div>
               </div>
             </div>
