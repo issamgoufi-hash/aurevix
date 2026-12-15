@@ -26,6 +26,8 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
+  const scrubStartXRef = useRef(0);
+  const scrubStartScrollLeftRef = useRef(0);
   const seekFrameRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
   const lastVideoSeekRef = useRef(0);
@@ -137,18 +139,36 @@ export default function App() {
     draggingRef.current = true;
     if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
     setPlaying(false);
-    queueSeek(timeFromPointer(event.clientX));
+
+    // Snap the touched timeline position beneath the fixed center playhead,
+    // then track finger movement from this stable starting point.
+    const initialTime = timeFromPointer(event.clientX);
+    const viewport = timelineViewportRef.current;
+    const alignedScroll = initialTime * pixelsPerSecond;
+    if (viewport) viewport.scrollLeft = alignedScroll;
+    scrubStartXRef.current = event.clientX;
+    scrubStartScrollLeftRef.current = alignedScroll;
+    queueSeek(initialTime);
   };
 
   const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     event.preventDefault();
-    queueSeek(timeFromPointer(event.clientX));
+    const nextScroll = Math.max(
+      0,
+      Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - (event.clientX - scrubStartXRef.current))
+    );
+    queueSeek(nextScroll / pixelsPerSecond);
   };
 
   const endScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
-    queueSeek(timeFromPointer(event.clientX));
+    event.preventDefault();
+    const nextScroll = Math.max(
+      0,
+      Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - (event.clientX - scrubStartXRef.current))
+    );
+    queueSeek(nextScroll / pixelsPerSecond);
     draggingRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
