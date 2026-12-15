@@ -106,7 +106,6 @@ export default function App() {
   const activeClip = positionedClips.find((clip, index) =>
     currentTime >= clip.start && (currentTime < clip.end || (index === positionedClips.length - 1 && currentTime <= clip.end))
   ) ?? null;
-  const activeClipIndex = activeClip ? positionedClips.findIndex((clip) => clip.id === activeClip.id) : -1;
   const centerOffset = viewportWidth / 2;
   const timelineContentWidth = Math.max(1, duration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
