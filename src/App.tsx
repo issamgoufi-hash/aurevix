@@ -694,7 +694,8 @@ export default function App() {
   const endAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
-    event.stopPropagation();
+    // Always bubble pointerup so the parent timeline can clear its scrub pointer.
+    // Stopping this event left scrubPointerIdRef locked after the first audio swipe.
     if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
     audioDragRef.current = null;
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
