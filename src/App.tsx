@@ -153,10 +153,12 @@ export default function App() {
       const time = activeClip?.type === "video" && video
         ? activeClip.start + video.currentTime - activeClip.sourceStart
         : playheadTimeRef.current;
+      let switchedClip = false;
       // Switch just before the outgoing clip reaches its final frame. The next
       // source is preloaded below, avoiding a timeupdate-driven black interval.
       if (activeClip?.type === "video" && video && time >= activeClip.end - 0.10 && transitionClipRef.current !== activeClip.id) {
         transitionClipRef.current = activeClip.id;
+        switchedClip = true;
         if (nextClip) {
           playheadTimeRef.current = nextClip.start;
           setCurrentTime(nextClip.start);
@@ -171,7 +173,7 @@ export default function App() {
       if (viewport && !draggingRef.current && Number.isFinite(time)) {
         viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
       }
-      if (now - lastUiTimeRef.current >= 80 && Number.isFinite(time)) {
+      if (!switchedClip && now - lastUiTimeRef.current >= 80 && Number.isFinite(time)) {
         lastUiTimeRef.current = now;
         playheadTimeRef.current = time;
         setCurrentTime(time);
