@@ -104,6 +104,7 @@ export default function App() {
   const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());
   // Audio tracks may play only after the user explicitly presses the preview Play button.
   const audioPlaybackAllowedRef = useRef(false);
+  const audioPlaybackSessionRef = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const objectUrlsRef = useRef(new Set<string>());
@@ -449,7 +450,16 @@ export default function App() {
         if (playing && audioPlaybackAllowedRef.current && local >= 0 && local < clip.duration) {
           const target = clip.sourceStart + local;
           if (audio.paused || Math.abs(audio.currentTime - target) > 0.28) { try { audio.currentTime = target; } catch { /* wait for metadata */ } }
-          if (audio.paused) void audio.play().catch(() => {});
+          if (audio.paused) {
+            const session = audioPlaybackSessionRef.current;
+            void audio.play().then(() => {
+              // A pending play() can resolve after import/scrubbing has stopped playback.
+              // Re-check permission after the promise resolves to prevent delayed auto-play.
+              if (audioPlaybackSessionRef.current !== session || !audioPlaybackAllowedRef.current || !playing) {
+                audio.pause();
+              }
+            }).catch(() => {});
+          }
         } else if (!audio.paused) audio.pause();
       }
       if (playing) frame = requestAnimationFrame(sync);
@@ -636,7 +646,8 @@ export default function App() {
   const stopPlayback = () => {
     // Revoke playback permission synchronously, before React state/effects update.
     audioPlaybackAllowedRef.current = false;
-    for (const audio of audioElementsRef.current.values()) audio.pause();
+    audioPlaybackSessionRef.current++;
+    for (const audio of audioElementsRef.current.values()) { audio.pause(); }
     playbackTokenRef.current++;
     transitionIndexRef.current = -1;
     videoRef.current?.pause();
