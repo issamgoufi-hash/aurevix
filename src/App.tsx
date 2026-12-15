@@ -63,7 +63,11 @@ export default function App() {
     viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * pixelsPerSecond;
   };
 
-  useEffect(() => { syncTimelineToTime(currentTime); }, [currentTime, duration, viewportWidth]);
+  useEffect(() => {
+    // While the finger is dragging, the gesture owns scrollLeft.
+    // Do not let React's currentTime sync pull the strip back underneath it.
+    if (!draggingRef.current) syncTimelineToTime(currentTime);
+  }, [currentTime, duration, viewportWidth]);
 
   useEffect(() => {
     if (!playing) return;
