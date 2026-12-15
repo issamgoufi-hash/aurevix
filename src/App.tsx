@@ -86,6 +86,9 @@ export default function App() {
   const seekFrameRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
   const playheadTimeRef = useRef(0);
+  const playbackFrameRef = useRef<number | null>(null);
+  const lastUiTimeRef = useRef(0);
+  const desiredScrubTimeRef = useRef<number | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -131,13 +134,44 @@ export default function App() {
     if (viewport) viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
   };
   useEffect(() => {
-    if (!draggingRef.current) syncTimelineToTime(currentTime);
-  }, [currentTime, duration, viewportWidth, zoom]);
+    if (!draggingRef.current && !playing) syncTimelineToTime(currentTime);
+  }, [currentTime, duration, viewportWidth, zoom, playing]);
+
+  // The timeline follows the media clock directly on each display frame.
+  // React state is only refreshed for the time labels, not used as the animation clock.
+  useEffect(() => {
+    if (!playing) {
+      if (playbackFrameRef.current !== null) cancelAnimationFrame(playbackFrameRef.current);
+      playbackFrameRef.current = null;
+      return;
+    }
+    const tick = (now: number) => {
+      const video = videoRef.current;
+      const time = activeClip?.type === "video" && video
+        ? activeClip.start + video.currentTime - activeClip.sourceStart
+        : playheadTimeRef.current;
+      const viewport = timelineViewportRef.current;
+      if (viewport && !draggingRef.current && Number.isFinite(time)) {
+        viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
+      }
+      if (now - lastUiTimeRef.current >= 80 && Number.isFinite(time)) {
+        lastUiTimeRef.current = now;
+        playheadTimeRef.current = time;
+        setCurrentTime(time);
+      }
+      playbackFrameRef.current = requestAnimationFrame(tick);
+    };
+    playbackFrameRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (playbackFrameRef.current !== null) cancelAnimationFrame(playbackFrameRef.current);
+      playbackFrameRef.current = null;
+    };
+  }, [playing, activeClip?.id, activeClip?.type, activeClip?.start, activeClip?.sourceStart, duration, zoom]);
 
   // Keep the preview source aligned with the clip under the playhead.
   useEffect(() => {
     const video = videoRef.current;
-    if (!activeClip || activeClip.type !== "video" || !video) return;
+    if (!activeClip || activeClip.type !== "video" || !video || draggingRef.current) return;
     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
     if (video.readyState >= 1 && Math.abs(video.currentTime - target) > 0.18) {
       try { video.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03)); } catch { /* metadata is still loading */ }
@@ -218,6 +252,16 @@ export default function App() {
     setCurrentTime(next);
     syncTimelineToTime(next);
   };
+  const applyLatestScrubSeek = () => {
+    const requested = desiredScrubTimeRef.current;
+    const video = videoRef.current;
+    if (requested === null || !video || video.dataset.clipId !== activeClip?.id || video.readyState < 2 || video.seeking) return;
+    const target = Math.min(activeClip.sourceEnd - 0.03, Math.max(activeClip.sourceStart, activeClip.sourceStart + requested - activeClip.start));
+    if (Math.abs(video.currentTime - target) > 0.045) {
+      try { video.currentTime = target; } catch { /* wait for the decoder */ }
+    }
+  };
+
   const startScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!clips.length || !duration || scrubPointerIdRef.current !== null) return;
     scrubPointerIdRef.current = event.pointerId;
@@ -257,13 +301,8 @@ export default function App() {
         const clip = positionedClips.find((item, index) =>
           time >= item.start && (time < item.end || (index === positionedClips.length - 1 && time <= item.end))
         );
-        const video = videoRef.current;
-        if (clip?.type === "video" && video && video.dataset.clipId === clip.id && video.readyState >= 2) {
-          const target = Math.min(clip.sourceEnd - 0.03, Math.max(clip.sourceStart, clip.sourceStart + time - clip.start));
-          if (Math.abs(video.currentTime - target) > 0.035) {
-            try { video.currentTime = target; } catch { /* wait for the next frame */ }
-          }
-        }
+        desiredScrubTimeRef.current = time;
+        if (clip?.type === "video") applyLatestScrubSeek();
         setCurrentTime(time);
       }
     });
@@ -284,8 +323,10 @@ export default function App() {
       seekFrameRef.current = null;
       pendingSeekRef.current = null;
       playheadTimeRef.current = finalTime;
+      desiredScrubTimeRef.current = finalTime;
       setCurrentTime(finalTime);
       if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = scrubLastScrollRef.current;
+      requestAnimationFrame(() => { draggingRef.current = false; applyLatestScrubSeek(); });
     }
     draggingRef.current = false;
     scrubPointerIdRef.current = null;
@@ -303,8 +344,9 @@ export default function App() {
       const nextClip = positionedClips.find((clip) => clip.start >= activeClip.end - 0.0001);
       if (nextClip) setCurrentTime(nextClip.start);
       else { setCurrentTime(duration); setPlaying(false); video.pause(); }
-    } else {
-      setCurrentTime(Math.max(activeClip.start, Math.min(activeClip.end, global)));
+    } else if (!playing && Math.abs(global - playheadTimeRef.current) > 0.35) {
+      playheadTimeRef.current = Math.max(activeClip.start, Math.min(activeClip.end, global));
+      setCurrentTime(playheadTimeRef.current);
     }
   };
   const togglePlayback = async () => {
@@ -383,7 +425,7 @@ export default function App() {
                     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                     event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
-                  }} onTimeUpdate={handleVideoTimeUpdate} onPlay={() => setPlaying(true)} />
+                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => { if (draggingRef.current) applyLatestScrubSeek(); }} onPlay={() => setPlaying(true)} />
                 : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
             </div>
             <div className="playback-controls">
