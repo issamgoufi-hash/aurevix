@@ -142,6 +142,7 @@ export default function App() {
 
   // Playback uses a prepared media element and only swaps it into the preview
   // after the incoming clip can play and its requested frame has been sought.
+  // Keep the prepared-frame handoff path shared across every clip transition.
   useEffect(() => {
     if (!playing || !imperativePlayback) return;
     const token = ++playbackTokenRef.current;
