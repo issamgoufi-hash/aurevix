@@ -587,7 +587,7 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "muted" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform">>) => {
+  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "muted" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform" | "speed" | "effect" | "enhance" | "noiseReduction">>) => {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
   const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, mode: "move" | "trim-start" | "trim-end" = "move") => {
