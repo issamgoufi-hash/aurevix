@@ -1131,7 +1131,7 @@ export default function App() {
   }
 
   return (
-    <main className="editor-shell" onClick={(event) => { const target = event.target as HTMLElement; if (target.closest(".audio-edit-dock, .audio-panel-card, .audio-panel-overlay, button, input, video, .timeline-audio-clip")) return; if (audioToolOpen !== null) setAudioToolOpen(null); if (audioPanelOpen) { setAudioPanelOpen(false); setExtractSourceOpen(false); } }}>
+    <main className="editor-shell" onPointerDown={(event) => { const target = event.target as HTMLElement; if (target.closest(".audio-edit-dock, .audio-panel-card, .audio-panel-overlay, button, input, video, .timeline-audio-clip")) return; if (audioToolOpen !== null) setAudioToolOpen(null); if (audioPanelOpen) { setAudioPanelOpen(false); setExtractSourceOpen(false); } }}>
       <header className="editor-topbar">
         <button className="back-button" onClick={goHome} aria-label="Back to home"><ArrowLeft size={19} /></button>
         <a className="brand editor-brand" href="#" onClick={(e) => e.preventDefault()}><span className="brand-mark"><Aperture size={18} /></span><span>AUREVIX</span></a>
