@@ -643,6 +643,9 @@ export default function App() {
     const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
     video.preload = "auto";
     video.playsInline = true;
+    // Keep extraction silent; captureStream still records the media audio track.
+    video.muted = true;
+    video.volume = 0;
     video.crossOrigin = "anonymous";
     video.src = url;
     let capturedStream: MediaStream | null = null;
