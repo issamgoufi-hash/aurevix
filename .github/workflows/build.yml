@@ -23,13 +23,10 @@ jobs:
         run: npm install
       - name: Build application
         run: npm run build
-      - name: Trigger Vercel deployment
+      - name: Deploy to Cloudflare Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
-        run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
-            echo "VERCEL_DEPLOY_HOOK secret is missing"
-            exit 1
-          fi
-          curl --fail --silent --show-error --request POST "$VERCEL_DEPLOY_HOOK"
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=aurevix --branch=main
