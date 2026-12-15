@@ -1121,3 +1121,63 @@ button.studio-card { cursor: pointer; width: 100%; }
   outline: 2px solid #f0dcff;
   outline-offset: -2px;
 }
+
+
+/* AUREVIX dark, frameless contextual settings dock. */
+.audio-edit-dock {
+  background: #101012 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  padding: 4px 2px !important;
+}
+.audio-edit-tools {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 3px 1px !important;
+}
+.audio-edit-tools button,
+.audio-edit-tools button svg {
+  color: #f4f4f5 !important;
+}
+.audio-edit-tools button:hover,
+.audio-edit-tools button.active {
+  color: #fff !important;
+  background: #29292d !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.audio-edit-tools button.audio-delete-button,
+.audio-edit-tools button.audio-delete-button .audio-delete-symbol {
+  color: #ff929f !important;
+}
+.audio-tool-panel-row {
+  color: #f4f4f5 !important;
+  background: transparent !important;
+}
+.audio-tool-panel-heading,
+.audio-tool-panel-heading strong,
+.audio-tool-panel-row .audio-tool-adjust label,
+.audio-tool-panel-row .audio-tool-adjust b,
+.audio-tool-panel-row .audio-feature-note,
+.audio-tool-panel-row .audio-feature-note small,
+.audio-trim-hint,
+.audio-trim-hint > div {
+  color: #f4f4f5 !important;
+}
+.audio-tool-panel-heading { border-inline-end-color: #303035 !important; }
+.audio-tool-panel-heading .audio-tool-close {
+  color: #fff !important;
+  background: #252529 !important;
+  border: 0 !important;
+}
+.audio-tool-adjust { border-top-color: #303035 !important; }
+.audio-tool-inline-actions button {
+  color: #fff !important;
+  background: #242428 !important;
+  border: 0 !important;
+}
+.audio-tool-adjust input { accent-color: #fff !important; }
