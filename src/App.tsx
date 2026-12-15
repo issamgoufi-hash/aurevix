@@ -145,16 +145,13 @@ export default function App() {
     if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
     setPlaying(false);
 
-    // Snap the touched timeline position beneath the fixed center playhead,
-    // then track finger movement from this stable starting point.
-    const initialTime = timeFromPointer(event.clientX);
+    // A touch alone must not seek or reposition the timeline.
+    // Start tracking from the timeline's existing position; only a real
+    // horizontal drag moves the content beneath the fixed playhead.
     const viewport = timelineViewportRef.current;
-    const alignedScroll = initialTime * pixelsPerSecond;
-    if (viewport) viewport.scrollLeft = alignedScroll;
     scrubStartXRef.current = event.clientX;
-    scrubStartScrollLeftRef.current = alignedScroll;
+    scrubStartScrollLeftRef.current = viewport?.scrollLeft ?? currentTime * pixelsPerSecond;
     scrubMovedRef.current = false;
-    queueSeek(initialTime);
   };
 
   const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
@@ -175,19 +172,18 @@ export default function App() {
     event.preventDefault();
     const deltaX = event.clientX - scrubStartXRef.current;
     if (Math.abs(deltaX) > 3) scrubMovedRef.current = true;
-    const nextScroll = scrubMovedRef.current
-      ? Math.max(0, Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX))
-      : scrubStartScrollLeftRef.current;
-    // Commit the final position synchronously before releasing the gesture,
-    // so a queued frame cannot move the playhead one extra step after touch-up.
-    if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
-    seekFrameRef.current = null;
-    pendingSeekRef.current = null;
-    const finalTime = nextScroll / pixelsPerSecond;
-    if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = nextScroll;
-    if (videoRef.current) videoRef.current.currentTime = finalTime;
-    setCurrentTime(finalTime);
-    draggingRef.current = false;
+    if (scrubMovedRef.current) {
+      const nextScroll = Math.max(0, Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX));
+      // Commit the final position synchronously before releasing the gesture,
+      // so a queued frame cannot move the playhead one extra step after touch-up.
+      if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
+      seekFrameRef.current = null;
+      pendingSeekRef.current = null;
+      const finalTime = nextScroll / pixelsPerSecond;
+      if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = nextScroll;
+      if (videoRef.current) videoRef.current.currentTime = finalTime;
+      setCurrentTime(finalTime);
+    }
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
