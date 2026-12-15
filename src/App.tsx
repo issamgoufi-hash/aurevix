@@ -1140,18 +1140,7 @@ export default function App() {
         <button className="more-button" aria-label="More options"><MoreHorizontal size={20} /></button>
       </header>
       <section className="editor-workspace">
-        <aside className="tool-rail">
-          <button className="rail-tool active"><Film size={19} /><span>Media</span></button>
-          <button className={`rail-tool music-tool ${audioPanelOpen ? "active" : ""}`} title="Music" aria-label="Open music tools" onClick={() => { setAudioPanelOpen((open) => !open); setExtractSourceOpen(false); }}><Music2 size={21} /><span>Music</span></button>
-          <button className="rail-tool" disabled><Sparkles size={19} /><span>Effects</span></button>
-          <button className="rail-tool" disabled><Crop size={19} /><span>Adjust</span></button>
-        </aside>
         <div className="editor-main">
-          <div className="media-panel">
-            <div className="panel-heading"><div><span className="panel-kicker">YOUR PROJECT</span><h2>Media</h2></div><button className="small-icon-button" onClick={() => fileRef.current?.click()} aria-label="Import media"><Plus size={18} /></button></div>
-            <button className="import-tile" onClick={() => fileRef.current?.click()}><span className="import-icon"><FolderOpen size={22} /></span><strong>Import media</strong><small>Choose videos or images</small></button>
-            {clips.map((clip) => <div className="media-file" key={clip.id}>{clip.type === "image" ? <ImageIcon size={16} /> : <Film size={16} />}<span title={clip.name}>{clip.name}</span></div>)}
-          </div>
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
             <div ref={previewStageRef} className="preview-stage">
@@ -1212,8 +1201,20 @@ export default function App() {
             <button onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!clips.length} aria-label="Zoom in"><ZoomIn size={16} /></button>
           </div>
         </div>
+        <div className="media-import-strip">
+          <button className="media-import-fixed" onClick={() => fileRef.current?.click()} aria-label="رفع فيديو أو صور"><Plus size={18} /><span>إضافة</span></button>
+          <div className="media-import-items">
+            {clips.map((clip) => <button className="media-import-item" key={clip.id} onClick={() => fileRef.current?.click()} title={clip.name}>
+              {clip.type === "image" ? <img src={clip.url} alt="" /> : <Film size={15} />}
+              <span>{clip.name}</span>
+            </button>)}
+          </div>
+        </div>
         <div className="timeline-content">
-          <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
+          <div className="track-labels">
+            <div><Film size={14} /><span>Video 1</span></div>
+            <div className="audio-track-label"><AudioLines size={14} /><span>Audio 1</span><button className="audio-track-add" onClick={() => { setAudioPanelOpen(true); setExtractSourceOpen(false); }} aria-label="إضافة صوت"><Plus size={15} /></button></div>
+          </div>
           <div className="timeline-scroll-frame">
             <div className="timeline-viewport" ref={timelineViewportRef} onPointerDown={(event) => { if (!(event.target as HTMLElement).closest(".timeline-audio-clip, .audio-edit-dock")) { setSelectedAudioId(null); setAudioToolOpen(null); } startScrub(event); }} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={(event) => endScrub(event, true)}>
               <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
