@@ -27,10 +27,13 @@ export default function App() {
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const scrubStartXRef = useRef(0);
+  const scrubStartYRef = useRef(0);
   const scrubStartScrollLeftRef = useRef(0);
+  const scrubLastScrollRef = useRef(0);
   const scrubMovedRef = useRef(false);
   const seekFrameRef = useRef<number | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
+  const pendingVideoSeekRef = useRef<number | null>(null);
   const lastVideoSeekRef = useRef(0);
   const lastUiUpdateRef = useRef(0);
   const pixelsPerSecond = 52;
@@ -118,22 +121,32 @@ export default function App() {
     return Math.max(0, Math.min(duration, (viewport.scrollLeft + xFromCenter) / pixelsPerSecond));
   };
 
+  const flushPendingVideoSeek = (force = false) => {
+    const video = videoRef.current;
+    const next = pendingVideoSeekRef.current;
+    if (!video || next === null || video.seeking) return;
+    const now = performance.now();
+    if (!force && now - lastVideoSeekRef.current < 40) return;
+    pendingVideoSeekRef.current = null;
+    if (Math.abs(video.currentTime - next) > 0.025) {
+      video.currentTime = next;
+      lastVideoSeekRef.current = now;
+    }
+  };
+
   const queueSeek = (value: number) => {
     pendingSeekRef.current = value;
+    pendingVideoSeekRef.current = value;
     const viewport = timelineViewportRef.current;
     if (viewport) viewport.scrollLeft = value * pixelsPerSecond;
     if (seekFrameRef.current !== null) return;
-    seekFrameRef.current = requestAnimationFrame((now) => {
+    seekFrameRef.current = requestAnimationFrame(() => {
       seekFrameRef.current = null;
       const next = pendingSeekRef.current;
       pendingSeekRef.current = null;
       if (next === null) return;
       setCurrentTime(next);
-      // Avoid flooding the decoder with a seek on every touch event.
-      if (now - lastVideoSeekRef.current >= 45 || !draggingRef.current) {
-        if (videoRef.current) videoRef.current.currentTime = next;
-        lastVideoSeekRef.current = now;
-      }
+      flushPendingVideoSeek();
     });
   };
 
@@ -145,12 +158,12 @@ export default function App() {
     if (videoRef.current && !videoRef.current.paused) videoRef.current.pause();
     setPlaying(false);
 
-    // A touch alone must not seek or reposition the timeline.
-    // Start tracking from the timeline's existing position; only a real
-    // horizontal drag moves the content beneath the fixed playhead.
+    // A tap must leave the timeline exactly where it was.
     const viewport = timelineViewportRef.current;
     scrubStartXRef.current = event.clientX;
+    scrubStartYRef.current = event.clientY;
     scrubStartScrollLeftRef.current = viewport?.scrollLeft ?? currentTime * pixelsPerSecond;
+    scrubLastScrollRef.current = scrubStartScrollLeftRef.current;
     scrubMovedRef.current = false;
   };
 
@@ -158,33 +171,53 @@ export default function App() {
     if (!draggingRef.current) return;
     event.preventDefault();
     const deltaX = event.clientX - scrubStartXRef.current;
-    if (Math.abs(deltaX) > 3) scrubMovedRef.current = true;
-    if (!scrubMovedRef.current) return;
+    const deltaY = event.clientY - scrubStartYRef.current;
+
+    // Ignore touch jitter and vertical movement; lock only to a clear horizontal drag.
+    if (!scrubMovedRef.current) {
+      if (Math.abs(deltaX) < 7 || Math.abs(deltaX) < Math.abs(deltaY) * 1.15) return;
+      scrubMovedRef.current = true;
+    }
+
     const nextScroll = Math.max(
       0,
       Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
     );
+    scrubLastScrollRef.current = nextScroll;
     queueSeek(nextScroll / pixelsPerSecond);
   };
 
-  const endScrub = (event: PointerEvent<HTMLDivElement>) => {
+  const endScrub = (event: PointerEvent<HTMLDivElement>, cancelled = false) => {
     if (!draggingRef.current) return;
     event.preventDefault();
-    const deltaX = event.clientX - scrubStartXRef.current;
-    if (Math.abs(deltaX) > 3) scrubMovedRef.current = true;
+
+    // pointercancel may report an unrelated coordinate; keep the last valid drag position.
+    if (!cancelled && scrubMovedRef.current) {
+      const deltaX = event.clientX - scrubStartXRef.current;
+      const deltaY = event.clientY - scrubStartYRef.current;
+      if (Math.abs(deltaX) >= 7 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.15) {
+        scrubLastScrollRef.current = Math.max(
+          0,
+          Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX)
+        );
+      }
+    }
+
     if (scrubMovedRef.current) {
-      const nextScroll = Math.max(0, Math.min(duration * pixelsPerSecond, scrubStartScrollLeftRef.current - deltaX));
-      // Commit the final position synchronously before releasing the gesture,
-      // so a queued frame cannot move the playhead one extra step after touch-up.
+      const finalTime = scrubLastScrollRef.current / pixelsPerSecond;
       if (seekFrameRef.current !== null) cancelAnimationFrame(seekFrameRef.current);
       seekFrameRef.current = null;
       pendingSeekRef.current = null;
-      const finalTime = nextScroll / pixelsPerSecond;
-      if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = nextScroll;
-      if (videoRef.current) videoRef.current.currentTime = finalTime;
+      pendingVideoSeekRef.current = finalTime;
+      if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = scrubLastScrollRef.current;
       setCurrentTime(finalTime);
+      flushPendingVideoSeek(true);
     }
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+
+    draggingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
 
   const togglePlayback = async () => {
@@ -264,7 +297,7 @@ export default function App() {
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
             <div className="preview-stage">
-              {videoUrl ? <video ref={videoRef} src={videoUrl} playsInline preload="auto" muted={muted} onLoadedMetadata={(e) => { const d = e.currentTarget.duration || 0; setDuration(d); setCurrentTime(0); syncTimelineToTime(0); }} onTimeUpdate={(e) => { if (!playing && !draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onSeeking={(e) => { if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrentTime(duration); syncTimelineToTime(duration); }} /> :
+              {videoUrl ? <video ref={videoRef} src={videoUrl} playsInline preload="auto" muted={muted} onLoadedMetadata={(e) => { const d = e.currentTarget.duration || 0; setDuration(d); setCurrentTime(0); syncTimelineToTime(0); }} onTimeUpdate={(e) => { if (!playing && !draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onSeeking={(e) => { if (!draggingRef.current) setCurrentTime(e.currentTarget.currentTime); }} onSeeked={() => { if (draggingRef.current) flushPendingVideoSeek(true); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrentTime(duration); syncTimelineToTime(duration); }} /> :
                 <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import a video to see it in the preview</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import video</button></div>}
             </div>
             <div className="playback-controls">
