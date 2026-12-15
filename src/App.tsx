@@ -70,10 +70,13 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [transitionFrame, setTransitionFrame] = useState<string | null>(null);
+  const [imperativePlayback, setImperativePlayback] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(560);
   const [zoom, setZoom] = useState(52);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewFrameRef = useRef<HTMLDivElement>(null);
+  const playbackTokenRef = useRef(0);
+  const transitionIndexRef = useRef(-1);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const objectUrlsRef = useRef(new Set<string>());
@@ -106,9 +109,6 @@ export default function App() {
   ) ?? null;
   const activeClipIndex = activeClip ? positionedClips.findIndex((clip) => clip.id === activeClip.id) : -1;
   const nextClip = activeClipIndex >= 0 ? positionedClips[activeClipIndex + 1] ?? null : null;
-  const transitionClipRef = useRef<string | null>(null);
-  const nextClipVideoRef = useRef<HTMLVideoElement>(null);
-  const nextClipReadyRef = useRef<string | null>(null);
   const centerOffset = viewportWidth / 2;
   const timelineContentWidth = Math.max(1, duration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
@@ -143,108 +143,196 @@ export default function App() {
     if (!draggingRef.current && !playing) syncTimelineToTime(currentTime);
   }, [currentTime, duration, viewportWidth, zoom, playing]);
 
-  // The timeline follows the media clock directly on each display frame.
-  // React state is only refreshed for the time labels, not used as the animation clock.
+  // Playback uses a prepared media element and only swaps it into the preview
+  // after the incoming clip can play and its requested frame has been sought.
   useEffect(() => {
-    if (!playing) {
-      if (playbackFrameRef.current !== null) cancelAnimationFrame(playbackFrameRef.current);
-      playbackFrameRef.current = null;
-      return;
-    }
-    const tick = (now: number) => {
-      const video = videoRef.current;
-      const time = activeClip?.type === "video" && video
-        ? activeClip.start + video.currentTime - activeClip.sourceStart
-        : playheadTimeRef.current;
-      let switchedClip = false;
-      // Switch just before the outgoing clip reaches its final frame. The next
-      // source is preloaded below, avoiding a timeupdate-driven black interval.
-      if (activeClip?.type === "video" && video && time >= activeClip.end - 0.10 && transitionClipRef.current !== activeClip.id) {
-        const nextVideoReady = nextClip?.type !== "video" || nextClipReadyRef.current === nextClip.id;
-        if (nextClip && !nextVideoReady) {
-          // Hold the outgoing final frame until the next video has decoded its first frame.
-          video.pause();
-        } else {
-          // Preserve the decoded first frame of the incoming clip as a visual bridge.
-          if (nextClip?.type === "video" && nextClipVideoRef.current) {
-            try {
-              const incoming = nextClipVideoRef.current;
-              const canvas = document.createElement("canvas");
-              canvas.width = incoming.videoWidth || 1280;
-              canvas.height = incoming.videoHeight || 720;
-              const context = canvas.getContext("2d");
-              if (context && incoming.readyState >= 2) {
-                context.drawImage(incoming, 0, 0, canvas.width, canvas.height);
-                setTransitionFrame(canvas.toDataURL("image/jpeg", 0.94));
-              }
-            } catch { /* keep the outgoing frame if snapshot capture is unavailable */ }
+    if (!playing || !imperativePlayback) return;
+    const token = ++playbackTokenRef.current;
+    let cancelled = false;
+    let currentIndex = -1;
+    let lastFrameTime = 0;
+    let lastUiUpdate = 0;
+    const container = previewFrameRef.current;
+
+    const isCurrent = () => !cancelled && playbackTokenRef.current === token;
+    const waitFor = (element: HTMLMediaElement, eventName: string, errorName = "error") =>
+      new Promise<void>((resolve, reject) => {
+        const done = () => { cleanup(); resolve(); };
+        const fail = () => { cleanup(); reject(new Error("Preview media failed to load")); };
+        const cleanup = () => {
+          element.removeEventListener(eventName, done);
+          element.removeEventListener(errorName, fail);
+        };
+        element.addEventListener(eventName, done, { once: true });
+        element.addEventListener(errorName, fail, { once: true });
+      });
+
+    const switchPlaybackItem = async (index: number, localTime: number) => {
+      if (!container || !isCurrent() || transitionIndexRef.current === index) return false;
+      transitionIndexRef.current = index;
+      const clip = positionedClips[index];
+      if (!clip) return false;
+      let incoming: HTMLVideoElement | HTMLImageElement;
+      try {
+        if (clip.type === "video") {
+          const next = document.createElement("video");
+          next.className = "preview-playback-media";
+          next.playsInline = true;
+          next.preload = "auto";
+          next.controls = false;
+          next.muted = muted;
+          next.src = clip.url;
+          next.load();
+          if (next.readyState < 3) await waitFor(next, "canplay");
+          if (!isCurrent() || transitionIndexRef.current !== index) return false;
+          const target = Math.min(
+            clip.sourceStart + Math.max(0, localTime),
+            Math.max(clip.sourceStart, clip.sourceEnd - 0.04)
+          );
+          if (Math.abs(next.currentTime - target) > 0.04) {
+            const seeked = waitFor(next, "seeked");
+            next.currentTime = target;
+            if (next.seeking) await seeked;
           }
-          transitionClipRef.current = activeClip.id;
-          switchedClip = true;
-          if (nextClip) {
-          playheadTimeRef.current = nextClip.start;
-          setCurrentTime(nextClip.start);
+          if (!isCurrent() || transitionIndexRef.current !== index || next.readyState < 2) return false;
+          if ("requestVideoFrameCallback" in next) {
+            await new Promise<void>((resolve) => {
+              const video = next as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number };
+              video.requestVideoFrameCallback(() => resolve());
+            });
           } else {
-            playheadTimeRef.current = duration;
-            setCurrentTime(duration);
-            setPlaying(false);
-            video.pause();
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
           }
+          if (!isCurrent() || transitionIndexRef.current !== index) return false;
+          incoming = next;
+        } else {
+          const image = document.createElement("img");
+          image.className = "preview-playback-media";
+          image.alt = clip.name;
+          image.src = clip.url;
+          if (typeof image.decode === "function") await image.decode();
+          else if (!image.complete) await new Promise<void>((resolve, reject) => {
+            image.onload = () => resolve();
+            image.onerror = () => reject(new Error("Preview image failed to load"));
+          });
+          if (!isCurrent() || transitionIndexRef.current !== index) return false;
+          incoming = image;
+        }
+      } catch {
+        if (isCurrent()) {
+          transitionIndexRef.current = -1;
+          setPlaying(false);
+          setImperativePlayback(false);
+        }
+        return false;
+      }
+
+      if (!isCurrent() || transitionIndexRef.current !== index) return false;
+      const outgoing = videoRef.current;
+      if (outgoing && outgoing !== incoming) outgoing.pause();
+      container.replaceChildren(incoming);
+      videoRef.current = incoming instanceof HTMLVideoElement ? incoming : null;
+      currentIndex = index;
+      transitionIndexRef.current = -1;
+      const globalTime = clip.start + Math.max(0, localTime);
+      playheadTimeRef.current = globalTime;
+      setCurrentTime(globalTime);
+      if (incoming instanceof HTMLVideoElement) {
+        try { await incoming.play(); }
+        catch {
+          if (isCurrent()) {
+            setPlaying(false);
+            setImperativePlayback(false);
+          }
+          return false;
         }
       }
+      lastFrameTime = performance.now();
+      return isCurrent();
+    };
+
+    const finish = () => {
+      if (!isCurrent()) return;
+      videoRef.current?.pause();
+      playheadTimeRef.current = duration;
+      setCurrentTime(duration);
+      setPlaying(false);
+      setImperativePlayback(false);
+    };
+
+    const tick = (now: number) => {
+      if (!isCurrent()) return;
+      const clip = positionedClips[currentIndex];
+      if (!clip) { finish(); return; }
+      let time: number;
+      if (clip.type === "video" && videoRef.current) {
+        time = clip.start + videoRef.current.currentTime - clip.sourceStart;
+      } else {
+        const delta = lastFrameTime ? Math.min((now - lastFrameTime) / 1000, 0.08) : 0;
+        time = playheadTimeRef.current + delta;
+      }
+
+      if (time >= clip.end - 0.025) {
+        const nextIndex = currentIndex + 1;
+        if (nextIndex >= positionedClips.length) { finish(); return; }
+        const nextClip = positionedClips[nextIndex];
+        videoRef.current?.pause();
+        void switchPlaybackItem(nextIndex, 0).then((ready) => {
+          if (!ready || !isCurrent()) return;
+          playheadTimeRef.current = nextClip.start;
+          setCurrentTime(nextClip.start);
+          lastFrameTime = performance.now();
+          playbackFrameRef.current = requestAnimationFrame(tick);
+        });
+        return;
+      }
+
+      playheadTimeRef.current = time;
       const viewport = timelineViewportRef.current;
-      if (viewport && !draggingRef.current && Number.isFinite(time)) {
+      if (viewport && !draggingRef.current) {
         viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
       }
-      if (!switchedClip && now - lastUiTimeRef.current >= 80 && Number.isFinite(time)) {
-        lastUiTimeRef.current = now;
-        playheadTimeRef.current = time;
+      if (now - lastUiUpdate >= 80) {
+        lastUiUpdate = now;
         setCurrentTime(time);
       }
+      lastFrameTime = now;
       playbackFrameRef.current = requestAnimationFrame(tick);
     };
-    playbackFrameRef.current = requestAnimationFrame(tick);
+
+    const start = async () => {
+      if (!container || !positionedClips.length) return;
+      const startTime = Math.max(0, Math.min(duration, playheadTimeRef.current));
+      let index = positionedClips.findIndex((clip, i) =>
+        startTime >= clip.start && (startTime < clip.end || (i === positionedClips.length - 1 && startTime <= clip.end))
+      );
+      if (index < 0) index = 0;
+      const clip = positionedClips[index];
+      const ready = await switchPlaybackItem(index, Math.max(0, startTime - clip.start));
+      if (ready && isCurrent()) playbackFrameRef.current = requestAnimationFrame(tick);
+    };
+    void start();
+
     return () => {
+      cancelled = true;
+      playbackTokenRef.current++;
+      transitionIndexRef.current = -1;
       if (playbackFrameRef.current !== null) cancelAnimationFrame(playbackFrameRef.current);
       playbackFrameRef.current = null;
+      videoRef.current?.pause();
     };
-  }, [playing, activeClip?.id, activeClip?.type, activeClip?.start, activeClip?.end, activeClip?.sourceStart, nextClip?.id, nextClip?.start, duration, zoom]);
+  }, [playing, imperativePlayback, positionedClips, duration, zoom, muted]);
 
-  // Keep the preview source aligned with the clip under the playhead.
+  // Scrubbing stays on the regular preview element; playback owns its prepared frame layer.
   useEffect(() => {
-    transitionClipRef.current = null;
-    if (!nextClip || nextClip.type !== "video") nextClipReadyRef.current = null;
-    else if (nextClipReadyRef.current !== nextClip.id) nextClipReadyRef.current = null;
+    if (imperativePlayback) return;
     const video = videoRef.current;
     if (!activeClip || activeClip.type !== "video" || !video || draggingRef.current) return;
     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
     if (video.readyState >= 1 && Math.abs(video.currentTime - target) > 0.18) {
       try { video.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03)); } catch { /* metadata is still loading */ }
     }
-    if (playing) void video.play().catch(() => setPlaying(false));
-  }, [activeClip?.id, currentTime, playing]);
-
-  useEffect(() => {
-    if (!playing || !activeClip || activeClip.type !== "image") return;
-    let frame = 0;
-    let previous = performance.now();
-    const animate = (now: number) => {
-      const delta = Math.min((now - previous) / 1000, 0.08);
-      previous = now;
-      setCurrentTime((time) => {
-        const next = time + delta;
-        if (next >= activeClip.end) {
-          const nextClip = positionedClips.find((clip) => clip.start >= activeClip.end);
-          if (!nextClip) { setPlaying(false); return duration; }
-          return nextClip.start;
-        }
-        return next;
-      });
-      frame = requestAnimationFrame(animate);
-    };
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, activeClip?.id, activeClip?.type, duration, positionedClips]);
+  }, [activeClip?.id, currentTime, imperativePlayback]);
 
   const insertImportedClips = (incoming: TimelineClip[]) => {
     if (!incoming.length) return;
@@ -291,9 +379,17 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
+  const stopPlayback = () => {
+    playbackTokenRef.current++;
+    transitionIndexRef.current = -1;
+    videoRef.current?.pause();
+    setPlaying(false);
+    setImperativePlayback(false);
+  };
   const seek = (value: number) => {
     const next = Math.max(0, Math.min(duration, value));
-    setPlaying(false);
+    stopPlayback();
+    playheadTimeRef.current = next;
     setCurrentTime(next);
     syncTimelineToTime(next);
   };
@@ -392,22 +488,20 @@ export default function App() {
       setCurrentTime(playheadTimeRef.current);
     }
   };
-  const togglePlayback = async () => {
-    if (!activeClip) return;
+  const togglePlayback = () => {
+    if (!clips.length) return;
     if (playing) {
-      videoRef.current?.pause();
-      setPlaying(false);
+      stopPlayback();
       return;
     }
-    if (currentTime >= duration) setCurrentTime(0);
+    const startTime = currentTime >= duration ? 0 : currentTime;
+    playheadTimeRef.current = startTime;
+    setCurrentTime(startTime);
+    setImperativePlayback(true);
     setPlaying(true);
-    if (activeClip.type === "video") {
-      try { await videoRef.current?.play(); } catch { setPlaying(false); }
-    }
   };
   const goHome = () => {
-    videoRef.current?.pause();
-    setPlaying(false);
+    stopPlayback();
     setStudioOpen(false);
   };
 
@@ -462,38 +556,17 @@ export default function App() {
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
             <div className="preview-stage">
-              {activeClip ? activeClip.type === "image"
-                ? <img className="preview-image" src={activeClip.url} alt={activeClip.name} />
-                : <video key={activeClip.id} ref={videoRef} data-clip-id={activeClip.id} src={activeClip.url} playsInline preload="auto" muted={muted} onLoadedMetadata={(event) => {
-                    const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
-                    event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
-                    if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
-                  }} onLoadedData={(event) => {
-                    const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
-                    if (Math.abs(event.currentTarget.currentTime - target) < 0.06) setTransitionFrame(null);
-                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={(event) => {
-                    if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek();
-                    const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
-                    if (Math.abs(event.currentTarget.currentTime - target) < 0.08) setTransitionFrame(null);
-                  }} onPlay={() => setPlaying(true)} />
-                : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
-              {transitionFrame && <img className="transition-frame-overlay" src={transitionFrame} alt="" aria-hidden="true" />}
-              {nextClip?.type === "video" && <video key={nextClip.id} ref={nextClipVideoRef} className="next-clip-preload" data-clip-id={nextClip.id} src={nextClip.url} preload="auto" muted playsInline aria-hidden="true" onLoadedMetadata={(event) => {
-                const preloadVideo = event.currentTarget;
-                try { preloadVideo.currentTime = nextClip.sourceStart; } catch { /* wait for media metadata */ }
-              }} onLoadedData={(event) => {
-                const preloadVideo = event.currentTarget;
-                if (preloadVideo.dataset.clipId === nextClip.id && preloadVideo.readyState >= 2 &&
-                    !preloadVideo.seeking && Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.08) {
-                  nextClipReadyRef.current = nextClip.id;
-                }
-              }} onSeeked={(event) => {
-                const preloadVideo = event.currentTarget;
-                if (preloadVideo.dataset.clipId === nextClip.id && preloadVideo.readyState >= 2 &&
-                    Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.08) {
-                  nextClipReadyRef.current = nextClip.id;
-                }
-              }} />}
+              {imperativePlayback
+                ? <div ref={previewFrameRef} className="playback-preview-frame" />
+                : activeClip ? activeClip.type === "image"
+                  ? <img className="preview-image" src={activeClip.url} alt={activeClip.name} />
+                  : <video key={activeClip.id} ref={videoRef} data-clip-id={activeClip.id} src={activeClip.url} playsInline preload="auto" muted={muted} onLoadedMetadata={(event) => {
+                      const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
+                      event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
+                    }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => {
+                      if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek();
+                    }} />
+                  : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
             </div>
             <div className="playback-controls">
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
