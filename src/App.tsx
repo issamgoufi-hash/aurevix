@@ -192,18 +192,15 @@ export default function App() {
           if (Math.abs(next.currentTime - target) > 0.04) {
             const seeked = waitFor(next, "seeked");
             next.currentTime = target;
-            if (next.seeking) await seeked;
+            await seeked;
           }
           if (!isCurrent() || transitionIndexRef.current !== index || next.readyState < 2) return false;
-          if ("requestVideoFrameCallback" in next) {
-            await new Promise<void>((resolve) => {
-              const video = next as HTMLVideoElement & { requestVideoFrameCallback: (cb: () => void) => number };
-              video.requestVideoFrameCallback(() => resolve());
-            });
-          } else {
-            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-          }
-          if (!isCurrent() || transitionIndexRef.current !== index) return false;
+          // Do not wait for requestVideoFrameCallback while paused: some mobile
+          // browsers only submit that callback after playback has already begun.
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          );
+          if (!isCurrent() || transitionIndexRef.current !== index || next.readyState < 2) return false;
           incoming = next;
         } else {
           const image = document.createElement("img");
