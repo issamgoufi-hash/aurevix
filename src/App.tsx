@@ -22,6 +22,8 @@ export default function App() {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [remaining, setRemaining] = useState("جارٍ حساب الوقت…");
+  const exportStartedAt = useRef(0);
   const [status, setStatus] = useState("");
   const [exportUrl, setExportUrl] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -63,6 +65,8 @@ export default function App() {
     }
     setBusy(true);
     setProgress(0);
+    setRemaining("جارٍ حساب الوقت…");
+    exportStartedAt.current = Date.now();
     setStatus("جارٍ تجهيز الفيديو…");
     setExportUrl("");
     try {
@@ -70,8 +74,10 @@ export default function App() {
       const height = 1920;
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext("2d", { alpha: false });
       if (!ctx) throw new Error("تعذر بدء معالجة الفيديو.");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       const canvasStream = canvas.captureStream(30);
       const mediaVideo = video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
       const sourceStream = mediaVideo.captureStream?.() ?? mediaVideo.mozCaptureStream?.();
@@ -79,7 +85,7 @@ export default function App() {
       const mime = CanvasRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
         ? "video/webm;codecs=vp9,opus"
         : CanvasRecorder.isTypeSupported("video/webm;codecs=vp8,opus") ? "video/webm;codecs=vp8,opus" : "video/webm";
-      const recorder = new CanvasRecorder(canvasStream, { mimeType: mime, videoBitsPerSecond: 6500000 });
+      const recorder = new CanvasRecorder(canvasStream, { mimeType: mime, videoBitsPerSecond: 12000000 });
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       const completed = new Promise<Blob>((resolve, reject) => {
@@ -125,7 +131,17 @@ export default function App() {
           ctx.fillText(title.trim().slice(0, 48), width / 2, height - 170, 940);
         }
         const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
-        if (duration) setProgress(Math.min(99, Math.floor((video.currentTime / duration) * 100)));
+        if (duration) {
+          const percent = Math.min(99, Math.floor((video.currentTime / duration) * 100));
+          setProgress(percent);
+          if (percent >= 2) {
+            const elapsed = (Date.now() - exportStartedAt.current) / 1000;
+            const secondsLeft = Math.max(0, Math.ceil((elapsed / percent) * (100 - percent)));
+            const mins = Math.floor(secondsLeft / 60);
+            const secs = secondsLeft % 60;
+            setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
+          }
+        }
         rafRef.current = requestAnimationFrame(draw);
       };
       video.pause();
@@ -147,9 +163,11 @@ export default function App() {
       const result = URL.createObjectURL(blob);
       setExportUrl(result);
       setProgress(100);
+      setRemaining("0 ثانية");
       setStatus("اكتملت المعالجة والتصدير. يمكنك مشاهدة النتيجة أو تنزيلها.");
     } catch (error) {
       setProgress(0);
+      setRemaining("—");
       setStatus(error instanceof Error ? error.message : "تعذر تصدير الفيديو.");
     } finally {
       setBusy(false);
@@ -243,7 +261,7 @@ export default function App() {
         <div>{status}</div>
         {(busy || progress === 100) && <div style={{ marginTop: 10 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: 13 }}>
-            <span>{busy ? "تقدم معالجة الفيديو" : "اكتمل التصدير"}</span><strong style={{ fontSize: 20, lineHeight: 1, color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{progress}%</strong>
+            <span>{busy ? "التقدم · المتبقي تقريبًا: " + remaining : "اكتمل التصدير"}</span><strong style={{ fontSize: 20, lineHeight: 1, color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{progress}%</strong>
           </div>
           <div style={{ height: 12, width: "100%", background: "#303443", borderRadius: 20, overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
             <div style={{ height: "100%", width: progress + "%", background: "#f4f4f5", borderRadius: 20, transition: "width .2s linear" }} />
@@ -257,7 +275,7 @@ export default function App() {
         <div style={{ fontWeight: 800, marginBottom: 12 }}>النتيجة جاهزة</div>
         <video src={exportUrl} controls playsInline style={{ width: "100%", maxHeight: 440, borderRadius: 12, background: "#050506" }}/>
         <a href={exportUrl} download="aurevix-edited-video.webm" style={{ ...styles.button, display: "flex", justifyContent: "center", alignItems: "center", gap: 8, textDecoration: "none", marginTop: 13 }}><Download size={18}/> تنزيل الفيديو</a>
-        <p style={styles.muted}>يُصدّر الإصدار التجريبي بصيغة WebM. بعض التطبيقات قد تتطلب تحويله إلى MP4 قبل النشر.</p>
+        <p style={styles.muted}>الجودة: 1080×1920، بمعدل 30 إطارًا/ثانية ومعدل بيانات يصل إلى 12 Mbps حسب دعم الجهاز. يُصدّر بصيغة WebM؛ وقد تتطلب بعض التطبيقات تحويله إلى MP4.</p>
       </section>}
       <canvas ref={canvasRef} style={{ display: "none" }}/>
       <footer style={{ ...styles.muted, textAlign: "center", marginTop: 28, fontSize: 11 }}>AUREVIX · أدوات بسيطة لصناعة فيديوهاتك</footer>
