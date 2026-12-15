@@ -1,0 +1,57 @@
+:root {
+  font-family: "DM Sans", sans-serif;
+  color: #fff;
+  background: #090909;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; width: 100%; }
+body { min-width: 320px; background: #090909; }
+.app-shell { min-height: 100svh; max-width: 1120px; margin: 0 auto; padding: 0 28px 92px; }
+.topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #202020; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 800 16px "Manrope", sans-serif; letter-spacing: .16em; }
+.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #343434; border-radius: 9px; color: #e8e8e8; }
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.icon-button, .avatar { width: 36px; height: 36px; border: 1px solid #292929; border-radius: 11px; background: #141414; color: #ddd; display: grid; place-items: center; }
+.avatar { border-radius: 50%; font: 600 13px "Manrope", sans-serif; }
+.welcome { padding: 62px 0 48px; }
+.eyebrow { display: flex; align-items: center; gap: 9px; color: #a1a1aa; font-size: 10px; font-weight: 700; letter-spacing: .17em; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: #d4d4d8; }
+.welcome h1 { font: 700 clamp(36px, 6vw, 62px)/1.08 "Manrope", sans-serif; letter-spacing: -.055em; margin: 20px 0 12px; }
+.welcome h1 span { color: #85858d; }
+.welcome p { margin: 0; color: #a1a1aa; font-size: 14px; }
+.studio-section { padding-bottom: 28px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.section-heading h2 { font: 700 18px "Manrope", sans-serif; margin: 0 0 5px; letter-spacing: -.03em; }
+.section-heading p { margin: 0; color: #85858d; font-size: 12px; }
+.section-count { color: #71717a; font-size: 9px; letter-spacing: .14em; font-weight: 700; }
+.studio-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.studio-card { min-height: 132px; padding: 16px; background: #141414; border: 1px solid #292929; border-radius: 15px; display: flex; flex-direction: column; align-items: flex-start; position: relative; transition: border-color .2s, background .2s; }
+.studio-card:hover { border-color: #555; background: #181818; }
+.studio-icon { width: 34px; height: 34px; border-radius: 10px; background: #202020; border: 1px solid #303030; display: grid; place-items: center; color: #e4e4e7; margin-bottom: 13px; }
+.studio-copy h3 { font: 600 13px "Manrope", sans-serif; margin: 0 0 4px; }
+.studio-copy p { font-size: 11px; color: #92929a; margin: 0; }
+.studio-tag { position: absolute; right: 13px; top: 17px; color: #777780; font-size: 8px; font-weight: 700; letter-spacing: .09em; }
+.bottom-nav { display: none; }
+@media (max-width: 680px) {
+  .app-shell { padding: 0 18px 84px; }
+  .topbar { height: 58px; }
+  .brand { font-size: 14px; }
+  .welcome { padding: 38px 0 30px; }
+  .welcome h1 { font-size: 39px; margin-top: 15px; }
+  .welcome p { font-size: 12px; }
+  .section-heading { margin-bottom: 13px; }
+  .section-heading h2 { font-size: 16px; }
+  .studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .studio-card { min-height: 116px; padding: 12px; border-radius: 13px; }
+  .studio-icon { width: 31px; height: 31px; margin-bottom: 10px; }
+  .studio-copy h3 { font-size: 12px; }
+  .studio-copy p { font-size: 10px; }
+  .studio-tag { right: 10px; top: 15px; font-size: 7px; }
+  .bottom-nav { position: fixed; z-index: 10; bottom: 0; left: 0; right: 0; height: 66px; padding: 7px 18px calc(7px + env(safe-area-inset-bottom)); background: rgba(12,12,12,.96); border-top: 1px solid #242424; display: flex; justify-content: space-around; backdrop-filter: blur(14px); }
+  .nav-item { min-width: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #777780; text-decoration: none; font-size: 9px; }
+  .nav-item.active { color: #fff; }
+}
