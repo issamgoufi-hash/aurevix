@@ -185,7 +185,10 @@ export default function App() {
         main[dir="rtl"] > div > section:nth-of-type(3) label { margin-top: 8px !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
         main[dir="rtl"] > div > button { flex: 0 0 46px; padding: 9px !important; font-size: 13px !important; }
-        main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin-top: 0 !important; padding: 8px !important; font-size: 10px !important; }
+        main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 0 0 5px !important; padding: 9px !important; font-size: 11px !important; }
+        main[dir="rtl"] [role="status"] strong { font-size: 22px !important; }
+        main[dir="rtl"] > div > button { order: 4; }
+        main[dir="rtl"] [role="status"] { order: 3; }
         main[dir="rtl"] footer { display: none !important; }
         main[dir="rtl"] canvas { display: none !important; }
       }
@@ -236,20 +239,20 @@ export default function App() {
         </label>
       </section>
 
-      <button disabled={!file || busy} onClick={() => void exportVideo()} style={{ ...styles.button, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, opacity: !file || busy ? .5 : 1, fontSize: 16 }}>
-        <WandSparkles size={19}/> {busy ? "جارٍ إنشاء الفيديو…" : "أنشئ الفيديو المحسّن"}
-      </button>
-      {status && <div role="status" style={{ ...styles.panel, marginTop: 13, color: "#dce0ed", fontSize: 13 }}>
+      {status && <div role="status" style={{ ...styles.panel, marginTop: 8, marginBottom: 8, padding: 12, color: "#dce0ed", fontSize: 13, flexShrink: 0 }}>
         <div>{status}</div>
-        {(busy || progress === 100) && <div style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 7, fontSize: 12 }}>
-            <span>{busy ? "تقدم معالجة الفيديو" : "اكتمل التصدير"}</span><strong>{progress}%</strong>
+        {(busy || progress === 100) && <div style={{ marginTop: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: 13 }}>
+            <span>{busy ? "تقدم معالجة الفيديو" : "اكتمل التصدير"}</span><strong style={{ fontSize: 20, lineHeight: 1, color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{progress}%</strong>
           </div>
-          <div style={{ height: 10, width: "100%", background: "#303443", borderRadius: 20, overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-            <div style={{ height: "100%", width: progress + "%", background: "#d8dbe7", borderRadius: 20, transition: "width .2s linear" }} />
+          <div style={{ height: 12, width: "100%", background: "#303443", borderRadius: 20, overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div style={{ height: "100%", width: progress + "%", background: "#f4f4f5", borderRadius: 20, transition: "width .2s linear" }} />
           </div>
         </div>}
       </div>}
+      <button disabled={!file || busy} onClick={() => void exportVideo()} style={{ ...styles.button, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 9, opacity: !file || busy ? .5 : 1, fontSize: 16, flexShrink: 0 }}>
+        <WandSparkles size={19}/> {busy ? "جارٍ إنشاء الفيديو…" : "أنشئ الفيديو المحسّن"}
+      </button>
       {exportUrl && <section style={{ ...styles.panel, marginTop: 16 }}>
         <div style={{ fontWeight: 800, marginBottom: 12 }}>النتيجة جاهزة</div>
         <video src={exportUrl} controls playsInline style={{ width: "100%", maxHeight: 440, borderRadius: 12, background: "#050506" }}/>
