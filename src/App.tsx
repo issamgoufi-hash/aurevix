@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import {
   Aperture, ArrowLeft, AudioLines, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2,
@@ -20,6 +21,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(560);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
@@ -32,9 +34,8 @@ export default function App() {
 
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
 
-  const pixelsPerSecond = 38;
-  const timelineWidth = Math.max(560, duration * pixelsPerSecond);
-  const tickInterval = duration > 300 ? 30 : duration > 120 ? 15 : 5;
+  const timelineWidth = Math.max(320, viewportWidth);
+  const tickInterval = duration > 1800 ? 300 : duration > 600 ? 60 : duration > 120 ? 15 : 5;
   const ticks = useMemo(() => {
     if (!duration) return [0, 5, 10, 15, 20];
     const count = Math.ceil(duration / tickInterval);
@@ -59,11 +60,6 @@ export default function App() {
       if (now - lastUiUpdateRef.current > 90) {
         setCurrentTime(time);
         lastUiUpdateRef.current = now;
-      }
-      const viewport = timelineViewportRef.current;
-      const x = duration > 0 ? (time / duration) * timelineWidth : 0;
-      if (viewport && x > viewport.scrollLeft + viewport.clientWidth - 54) {
-        viewport.scrollLeft = Math.min(x - viewport.clientWidth + 54, timelineWidth - viewport.clientWidth);
       }
       frame = requestAnimationFrame(animate);
     };
@@ -116,7 +112,7 @@ export default function App() {
     return (x / rect.width) * duration;
   };
 
-  const startScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+  const startScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!videoUrl || !duration) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -126,13 +122,13 @@ export default function App() {
     queueSeek(timeFromPointer(event.clientX));
   };
 
-  const moveScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+  const moveScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     event.preventDefault();
     queueSeek(timeFromPointer(event.clientX));
   };
 
-  const endScrub = (event: React.PointerEvent<HTMLDivElement>) => {
+  const endScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current) return;
     queueSeek(timeFromPointer(event.clientX));
     draggingRef.current = false;
