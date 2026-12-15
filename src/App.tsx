@@ -152,6 +152,7 @@ export default function App() {
   const lastScrubUiUpdateRef = useRef(0);
   const scrubClipIdRef = useRef<string | null>(null);
   const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialEnd: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "pending-move" | "move" | "trim-start" | "trim-end"; moved: boolean; longPressTimer: number | null } | null>(null);
+  const suppressAudioClickRef = useRef(false);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -600,8 +601,7 @@ export default function App() {
     const clip = audioClips.find((item) => item.id === id);
     if (!clip) return;
     stopPlayback();
-    setSelectedAudioId(id);
-    setAudioToolOpen(null);
+    suppressAudioClickRef.current = false;
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
@@ -626,6 +626,7 @@ export default function App() {
     if (drag.mode === "pending-move") {
       // A short tap only selects the clip. A quick swipe is not a move.
       if (Math.abs(deltaX) > 8) {
+        suppressAudioClickRef.current = true;
         if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
         drag.longPressTimer = null;
         drag.moved = true;
@@ -634,6 +635,7 @@ export default function App() {
     }
     if (!drag.moved && Math.abs(deltaX) < 2) return;
     drag.moved = true;
+    suppressAudioClickRef.current = true;
     event.preventDefault();
     const delta = deltaX / zoom;
     const clip = audioClips.find((item) => item.id === id);
@@ -1185,7 +1187,7 @@ export default function App() {
         <div className="timeline-content">
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
           <div className="timeline-scroll-frame">
-            <div className="timeline-viewport" ref={timelineViewportRef} onPointerDown={startScrub} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={(event) => endScrub(event, true)}>
+            <div className="timeline-viewport" ref={timelineViewportRef} onPointerDown={(event) => { if (!(event.target as HTMLElement).closest(".timeline-audio-clip, .audio-edit-dock")) { setSelectedAudioId(null); setAudioToolOpen(null); } startScrub(event); }} onPointerMove={moveScrub} onPointerUp={endScrub} onPointerCancel={(event) => endScrub(event, true)}>
               <div className="timeline-inner" style={{ width: `${timelineInnerWidth}px`, paddingLeft: `${centerOffset}px` }}>
                 <div className="timeline-ruler" style={{ width: `${timelineContentWidth}px` }}>
                   {ticks.map((tick) => <div className="ruler-tick" key={tick} style={{ left: `${tick * zoom}px` }}><span>{formatTime(tick)}</span><i /></div>)}
@@ -1197,7 +1199,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedAudioId(null); setAudioToolOpen(null); } }} style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) { if (audioDragRef.current.longPressTimer !== null) window.clearTimeout(audioDragRef.current.longPressTimer); audioDragRef.current = null; } }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen("trim"); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) { if (audioDragRef.current.longPressTimer !== null) window.clearTimeout(audioDragRef.current.longPressTimer); audioDragRef.current = null; } }} onClick={(event) => { event.stopPropagation(); if (suppressAudioClickRef.current) { suppressAudioClickRef.current = false; return; } stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen(null); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
