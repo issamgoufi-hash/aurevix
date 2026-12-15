@@ -381,3 +381,16 @@ button.studio-card { cursor: pointer; width: 100%; }
   .timeline-media-clip > img { width: 18px; flex-basis: 18px; }
   .timeline-media-clip > small { display: none; }
 }
+
+/* Frame-synchronous scrubbing: keep horizontal movement immediate and the preview composited. */
+.timeline-viewport {
+  scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: none;
+  will-change: scroll-position;
+}
+.preview-stage video,
+.preview-stage img {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
