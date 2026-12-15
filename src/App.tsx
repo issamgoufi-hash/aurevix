@@ -92,6 +92,8 @@ export default function App() {
   const playheadTimeRef = useRef(0);
   const playbackFrameRef = useRef<number | null>(null);
   const desiredScrubTimeRef = useRef<number | null>(null);
+  const lastScrubUiUpdateRef = useRef(0);
+  const scrubClipIdRef = useRef<string | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -475,8 +477,12 @@ export default function App() {
   const applyLatestScrubSeek = () => {
     const requested = desiredScrubTimeRef.current;
     const video = videoRef.current;
-    if (requested === null || !activeClip || activeClip.type !== "video" || !video || video.dataset.clipId !== activeClip.id || video.readyState < 2 || video.seeking) return;
-    const target = Math.min(activeClip.sourceEnd - 0.03, Math.max(activeClip.sourceStart, activeClip.sourceStart + requested - activeClip.start));
+    if (requested === null || !video || video.readyState < 2 || video.seeking) return;
+    const requestedClip = positionedClips.find((item, index) =>
+      requested >= item.start && (requested < item.end || (index === positionedClips.length - 1 && requested <= item.end))
+    );
+    if (!requestedClip || requestedClip.type !== "video" || video.dataset.clipId !== requestedClip.id) return;
+    const target = Math.min(requestedClip.sourceEnd - 0.03, Math.max(requestedClip.sourceStart, requestedClip.sourceStart + requested - requestedClip.start));
     if (Math.abs(video.currentTime - target) > 0.045) {
       try { video.currentTime = target; } catch { /* wait for the decoder */ }
     } else {
@@ -524,7 +530,20 @@ export default function App() {
         );
         desiredScrubTimeRef.current = time;
         if (clip?.type === "video") applyLatestScrubSeek();
-        setCurrentTime(time);
+
+        // Keep frame seeking responsive on every animation frame, but avoid
+        // forcing a full React render at 60fps while the finger is moving.
+        // A clip boundary is rendered immediately so its media source switches
+        // without waiting for the UI throttle.
+        const now = performance.now();
+        if ((clip?.id ?? null) !== scrubClipIdRef.current) {
+          scrubClipIdRef.current = clip?.id ?? null;
+          lastScrubUiUpdateRef.current = now;
+          setCurrentTime(time);
+        } else if (now - lastScrubUiUpdateRef.current >= 50) {
+          lastScrubUiUpdateRef.current = now;
+          setCurrentTime(time);
+        }
       }
     });
   };
@@ -545,6 +564,8 @@ export default function App() {
       pendingSeekRef.current = null;
       playheadTimeRef.current = finalTime;
       desiredScrubTimeRef.current = finalTime;
+      scrubClipIdRef.current = null;
+      lastScrubUiUpdateRef.current = performance.now();
       setCurrentTime(finalTime);
       if (timelineViewportRef.current) timelineViewportRef.current.scrollLeft = scrubLastScrollRef.current;
       requestAnimationFrame(() => { draggingRef.current = false; applyLatestScrubSeek(); });
