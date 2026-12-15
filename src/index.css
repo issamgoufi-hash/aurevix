@@ -1289,66 +1289,11 @@ button.studio-card { cursor: pointer; width: 100%; }
   .layer-track-label { height: 44px; min-height: 44px; display: flex; align-items: center; gap: 5px; padding: 0 5px; color: #bcbcc5; font-size: 9px; border-top: 1px solid #303037; }
   .layer-track-add { width: 18px; height: 18px; margin-inline-start: auto; display: grid; place-items: center; border: 1px solid #55555e; border-radius: 4px; background: #f5f5f5; color: #151519; }
   .overlay-track-placeholder { height: 100%; display: flex; align-items: center; gap: 7px; padding-inline: 10px; color: #74747e; font-size: 9px; pointer-events: none; }
+  .timeline-actions { display: none !important; }
+}
+
+
+/* Keep the restored timeline controls visible on mobile. */
+@media (max-width: 680px) {
   .timeline-actions { display: flex !important; align-items: center; gap: 6px; }
-
-}
-
-
-/* Fix editor preview sizing after switching to the vertical preview/timeline layout. */
-.editor-workspace {
-  display: flex !important;
-  flex: 1 1 0 !important;
-  flex-direction: column !important;
-  min-height: 0 !important;
-}
-.editor-main {
-  display: flex !important;
-  flex: 1 1 0 !important;
-  flex-direction: row !important;
-  width: 100%;
-  min-height: 0 !important;
-}
-.preview-panel {
-  display: flex !important;
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  height: 100%;
-  min-height: 0 !important;
-}
-.preview-stage {
-  flex: 1 1 auto !important;
-  min-height: 180px !important;
-}
-@media (max-width: 680px) {
-  .editor-workspace { flex: 1 1 0 !important; min-height: 0 !important; }
-  .editor-main { flex: 1 1 0 !important; min-height: 0 !important; }
-  .preview-panel { flex: 1 1 auto !important; min-height: 0 !important; padding: 7px 5px 5px !important; }
-  .preview-stage { min-height: 180px !important; }
-  .timeline-panel { flex: 0 0 206px !important; }
-}
-
-
-/* Mobile editor must stack the preview above the timeline, not place them side by side. */
-@media (max-width: 680px) {
-  .editor-main {
-    flex-direction: column !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-  }
-  .preview-panel {
-    width: 100% !important;
-    height: auto !important;
-    flex: 1 1 0 !important;
-    min-height: 180px !important;
-  }
-  .preview-stage {
-    width: 100% !important;
-    flex: 1 1 0 !important;
-    min-height: 180px !important;
-  }
-  .timeline-panel {
-    width: 100% !important;
-    flex: 0 0 206px !important;
-  }
 }
