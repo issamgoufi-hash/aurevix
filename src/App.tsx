@@ -103,7 +103,7 @@ export default function App() {
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const [selectedAudioId, setSelectedAudioId] = useState<string | null>(null);
-  const [audioToolOpen, setAudioToolOpen] = useState<"trim" | "volume" | "fade" | "effects" | "create" | "translator" | "enhance" | "isolate" | "beats" | "speed" | "noise" | null>("trim");
+  const [audioToolOpen, setAudioToolOpen] = useState<"trim" | "volume" | "fade" | "effects" | "create" | "translator" | "enhance" | "isolate" | "beats" | "speed" | "noise" | null>(null);
   const [extractSourceOpen, setExtractSourceOpen] = useState(false);
   const [extractingAudio, setExtractingAudio] = useState(false);
   const [extractStatus, setExtractStatus] = useState("");
@@ -597,7 +597,7 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     setSelectedAudioId(id);
-    setAudioToolOpen("trim");
+    setAudioToolOpen(null);
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     audioDragRef.current = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
@@ -1079,7 +1079,7 @@ export default function App() {
   }
 
   return (
-    <main className="editor-shell">
+    <main className="editor-shell" onClick={(event) => { const target = event.target as HTMLElement; if (target.closest(".audio-edit-dock, .audio-panel-card, .audio-panel-overlay, button, input, video, .timeline-audio-clip, .timeline-viewport")) return; if (audioToolOpen !== null) setAudioToolOpen(null); if (audioPanelOpen) { setAudioPanelOpen(false); setExtractSourceOpen(false); } }}>
       <header className="editor-topbar">
         <button className="back-button" onClick={goHome} aria-label="Back to home"><ArrowLeft size={19} /></button>
         <a className="brand editor-brand" href="#" onClick={(e) => e.preventDefault()}><span className="brand-mark"><Aperture size={18} /></span><span>AUREVIX</span></a>
@@ -1138,8 +1138,8 @@ export default function App() {
           </div>
         </div>
       </section>
-      {audioPanelOpen && <div className="audio-panel-overlay" role="dialog" aria-modal="true" aria-label="Audio workspace">
-        <div className="audio-panel-card">
+      {audioPanelOpen && <div className="audio-panel-overlay" role="dialog" aria-modal="true" aria-label="Audio workspace" onClick={() => { setAudioPanelOpen(false); setExtractSourceOpen(false); }}>
+        <div className="audio-panel-card" onClick={(event) => event.stopPropagation()}>
           <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Music & Sound</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
           <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><Music2 size={20} /></span><span><strong>إضافة موسيقى أو صوت</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
           <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>اختيار فيديو من المشروع أو الجهاز</small></span><Plus size={17} /></button>
@@ -1190,37 +1190,47 @@ export default function App() {
           </div>
         </div>
         {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-edit-dock" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="audio-edit-tools" role="toolbar" aria-label="أدوات مقطع الصوت">
+          {audioToolOpen === null ? <div className="audio-edit-tools" role="toolbar" aria-label="أدوات مقطع الصوت">
             <button onClick={splitSelectedAudio}><Scissors size={19}/><span>تقسيم</span></button>
-            <button className={audioToolOpen === "fade" ? "active" : ""} onClick={() => setAudioToolOpen("fade")}><AudioWaveform size={19}/><span>التدرج</span></button>
-            <button className={audioToolOpen === "volume" ? "active" : ""} onClick={() => setAudioToolOpen("volume")}><Volume2 size={19}/><span>مستوى الصوت</span></button>
-            <button className={audioToolOpen === "effects" ? "active" : ""} onClick={() => setAudioToolOpen("effects")}><WandSparkles size={19}/><span>مؤثرات الصوت</span></button>
-            <button className={audioToolOpen === "create" ? "active" : ""} onClick={() => { setAudioToolOpen("create"); setAudioPanelOpen(true); }}><Mic2 size={19}/><span>إنشاء الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("fade")}><AudioWaveform size={19}/><span>التدرج</span></button>
+            <button onClick={() => setAudioToolOpen("volume")}><Volume2 size={19}/><span>مستوى الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("effects")}><WandSparkles size={19}/><span>مؤثرات الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("create")}><Mic2 size={19}/><span>إنشاء الصوت</span></button>
             <button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}><span className="audio-delete-symbol">×</span><span>حذف</span></button>
-            <button className={audioToolOpen === "translator" ? "active" : ""} onClick={() => setAudioToolOpen("translator")}><Languages size={19}/><span>مترجم الصوت</span></button>
-            <button className={audioToolOpen === "enhance" ? "active" : ""} onClick={() => setAudioToolOpen("enhance")}><ShieldCheck size={19}/><span>تحسين الصوت</span></button>
-            <button className={audioToolOpen === "isolate" ? "active" : ""} onClick={() => setAudioToolOpen("isolate")}><SlidersHorizontal size={19}/><span>عزل الصوت</span></button>
-            <button className={audioToolOpen === "beats" ? "active" : ""} onClick={() => setAudioToolOpen("beats")}><Activity size={19}/><span>الإيقاع</span></button>
-            <button className={audioToolOpen === "speed" ? "active" : ""} onClick={() => setAudioToolOpen("speed")}><Gauge size={19}/><span>السرعة</span></button>
-            <button className={audioToolOpen === "noise" ? "active" : ""} onClick={() => setAudioToolOpen("noise")}><AudioLines size={19}/><span>تقليل الضوضاء</span></button>
+            <button onClick={() => setAudioToolOpen("translator")}><Languages size={19}/><span>مترجم الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("enhance")}><ShieldCheck size={19}/><span>تحسين الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("isolate")}><SlidersHorizontal size={19}/><span>عزل الصوت</span></button>
+            <button onClick={() => setAudioToolOpen("beats")}><Activity size={19}/><span>الإيقاع</span></button>
+            <button onClick={() => setAudioToolOpen("speed")}><Gauge size={19}/><span>السرعة</span></button>
+            <button onClick={() => setAudioToolOpen("noise")}><AudioLines size={19}/><span>تقليل الضوضاء</span></button>
             <button onClick={duplicateSelectedAudio}><Copy size={19}/><span>تكرار</span></button>
             <button className="audio-tool-close" aria-label="إغلاق أدوات الصوت" onClick={() => { setSelectedAudioId(null); setAudioToolOpen(null); }}>×</button>
-          </div>
-          {audioToolOpen === "trim" && <div className="audio-tool-adjust audio-trim-hint"><span>اسحب المقبض الأيسر لقص البداية، والأيمن لقص النهاية. يمكنك سحب الحافة للخارج لاستعادة الجزء المقصوص.</span><div><b>المدة: {formatTime(selected.duration)}</b><b>البداية: {formatTime(selected.sourceStart)}</b></div></div>}
-          {audioToolOpen === "volume" && <div className="audio-tool-adjust"><label><span>مستوى الصوت <b>{Math.round(selected.volume * 100)}%</b></span><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })}/></label></div>}
-          {audioToolOpen === "fade" && <div className="audio-tool-adjust audio-fade-adjust">
-            <label><span>تلاشي البداية <b>{selected.fadeIn.toFixed(1)}ث</b></span><input aria-label="تلاشي البداية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })}/></label>
-            <label><span>تلاشي النهاية <b>{selected.fadeOut.toFixed(1)}ث</b></span><input aria-label="تلاشي النهاية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeOut} onChange={(event) => updateAudioClip(selected.id, { fadeOut: Number(event.target.value) })}/></label>
-          </div>}
-          {["effects","translator","enhance","isolate","beats","speed","noise"].includes(audioToolOpen || "") && <div className="audio-tool-adjust audio-feature-note">
-            {audioToolOpen === "speed" ? "السرعة: سيتم ربط التحكم بسرعة تشغيل وتصدير المقطع في خطوة المعالجة التالية." :
-             audioToolOpen === "beats" ? "الإيقاع: تحليل النبضات وإظهار علامات الإيقاع على المسار." :
-             audioToolOpen === "effects" ? "مؤثرات الصوت: مؤثرات الصوت مثل الصدى والروبوت وتغيير النبرة." :
-             audioToolOpen === "translator" ? "مترجم الصوت: يحتاج محرك تعرف على الكلام وترجمة صوتية." :
-             audioToolOpen === "enhance" ? "تحسين الصوت: يحتاج معالجة صوتية مخصصة لإزالة الصدى وتحسين وضوح الكلام." :
-             audioToolOpen === "isolate" ? "عزل الصوت: يحتاج نموذج فصل الكلام عن الموسيقى." :
-             "تقليل الضوضاء: يحتاج مرشح معالجة صوتية قبل اعتماد النتيجة."}
-            <small>لن يتم تطبيق تأثير وهمي على الصوت؛ ستُفعّل المعالجة الفعلية عند ربط محركها.</small>
+          </div> : <div className="audio-tool-panel-row" role="group" aria-label="إعدادات أداة الصوت">
+            <div className="audio-tool-panel-heading">
+              <strong>{({trim:"قص الصوت",volume:"مستوى الصوت",fade:"التدرج",effects:"مؤثرات الصوت",create:"إنشاء الصوت",translator:"مترجم الصوت",enhance:"تحسين الصوت",isolate:"عزل الصوت",beats:"الإيقاع",speed:"السرعة",noise:"تقليل الضوضاء"} as Record<string,string>)[audioToolOpen]}</strong>
+              <button className="audio-tool-close" aria-label="العودة إلى أدوات الصوت" onClick={() => setAudioToolOpen(null)}>×</button>
+            </div>
+            {audioToolOpen === "trim" && <div className="audio-tool-adjust audio-trim-hint"><span>اسحب المقبض الأيسر لقص البداية، والأيمن لقص النهاية. اسحب الحافة للخارج لاستعادة الجزء المقصوص.</span><b>المدة: {formatTime(selected.duration)} · البداية: {formatTime(selected.sourceStart)}</b></div>}
+            {audioToolOpen === "volume" && <div className="audio-tool-adjust"><label><span>مستوى الصوت <b>{Math.round(selected.volume * 100)}%</b></span><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })}/></label></div>}
+            {audioToolOpen === "fade" && <div className="audio-tool-adjust audio-fade-adjust">
+              <label><span>تلاشي البداية <b>{selected.fadeIn.toFixed(1)}ث</b></span><input aria-label="تلاشي البداية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })}/></label>
+              <label><span>تلاشي النهاية <b>{selected.fadeOut.toFixed(1)}ث</b></span><input aria-label="تلاشي النهاية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeOut} onChange={(event) => updateAudioClip(selected.id, { fadeOut: Number(event.target.value) })}/></label>
+            </div>}
+            {audioToolOpen === "create" && <div className="audio-tool-inline-actions">
+              <button onClick={() => audioFileRef.current?.click()}><Music2 size={16}/> إضافة ملف صوتي</button>
+              <button onClick={() => extractFileRef.current?.click()}><Scissors size={16}/> استخراج من فيديو</button>
+              <button className={voiceRecording ? "recording" : ""} onClick={voiceRecording ? stopVoiceRecording : startVoiceRecording}><Mic2 size={16}/>{voiceRecording ? "إيقاف التسجيل" : "تسجيل تعليق صوتي"}</button>
+            </div>}
+            {["effects","translator","enhance","isolate","beats","speed","noise"].includes(audioToolOpen) && <div className="audio-tool-adjust audio-feature-note">
+              {audioToolOpen === "speed" ? "إعداد السرعة: التحكم الفعلي بسرعة المقطع قيد الربط." :
+               audioToolOpen === "beats" ? "تحليل الإيقاع واستخراج علامات النبضات على المسار." :
+               audioToolOpen === "effects" ? "مؤثرات الصدى والروبوت وتغيير النبرة." :
+               audioToolOpen === "translator" ? "تحويل الكلام وترجمته يحتاج خدمة تعرف وترجمة صوتية." :
+               audioToolOpen === "enhance" ? "تحسين الوضوح ومعالجة الصدى والضوضاء." :
+               audioToolOpen === "isolate" ? "فصل الكلام عن الموسيقى يحتاج نموذج فصل صوتي." :
+               "تقليل الضوضاء عبر مرشحات معالجة صوتية."}
+              <small>هذه الأداة لم تُفعّل معالجتها بعد؛ لن نعرض نتيجة وهمية.</small>
+            </div>}
           </div>}
         </div>; })()}
         <div className="timeline-footer"><span>{clips.length ? "Drag the timeline beneath the playhead, then Add to insert at that position" : "Import media to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
