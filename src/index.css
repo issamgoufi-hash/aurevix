@@ -871,3 +871,21 @@ button.studio-card { cursor: pointer; width: 100%; }
 @media (max-height: 650px) and (max-width: 680px) {
   .timeline-panel:has(.audio-edit-dock) { flex-basis: 218px; min-height: 202px; }
 }
+
+/* Audio trim mode details and mobile-friendly tool strip. */
+.audio-edit-tools { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.audio-edit-tools::-webkit-scrollbar { display: none; }
+.audio-edit-tools button { flex: 0 0 58px; }
+.audio-trim-hint { display: flex; flex-direction: column; gap: 7px; color: #c9c2d2; font-size: 10px; line-height: 1.45; }
+.audio-trim-hint > div { display: flex; flex-wrap: wrap; gap: 12px; color: #e5d6f5; }
+.audio-trim-hint b { font: 10px ui-monospace,monospace; }
+.timeline-audio-clip.selected-audio-clip { overflow: visible; }
+.audio-trim-handle { width: 17px; background: #f5e7ff; border: 1px solid #fff; }
+.audio-trim-handle::after { content: ""; position: absolute; top: 50%; width: 5px; height: 28px; border-radius: 4px; background: #fff; transform: translateY(-50%); box-shadow: 0 0 5px rgba(0,0,0,.55); }
+.audio-trim-start::after { left: 4px; }
+.audio-trim-end::after { right: 4px; }
+@media (max-width: 680px) {
+  .audio-edit-tools button { flex-basis: 58px; min-width: 58px; }
+  .audio-edit-dock { padding: 5px 4px; }
+  .audio-trim-hint { font-size: 9px; }
+}
