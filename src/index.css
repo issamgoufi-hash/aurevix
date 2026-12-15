@@ -398,4 +398,4 @@ button.studio-card { cursor: pointer; width: 100%; }
 
 /* Keep the upcoming clip decoded and ready before the playhead reaches it. */
 .preview-stage { position: relative; }
-.next-clip-preload { position: absolute; left: -8px; top: -8px; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+.next-clip-preload { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.001; pointer-events: none; }
