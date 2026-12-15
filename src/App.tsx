@@ -4,7 +4,7 @@ import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputForm
 import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
-  SkipBack, SkipForward, Sparkles, Volume2, VolumeX, ZoomIn, Image as ImageIcon,
+  SkipBack, SkipForward, Sparkles, Volume2, ZoomIn, Image as ImageIcon,
   WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal
 } from "lucide-react";
 
