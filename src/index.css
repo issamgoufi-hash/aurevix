@@ -1181,3 +1181,98 @@ button.studio-card { cursor: pointer; width: 100%; }
   border: 0 !important;
 }
 .audio-tool-adjust input { accent-color: #fff !important; }
+
+
+/* AUREVIX editor redesign: preview above the timeline, no side tool rail. */
+.editor-workspace { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.editor-main { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.preview-panel { width: 100%; min-width: 0; }
+.tool-rail, .media-panel { display: none !important; }
+.media-import-strip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 5px 2px;
+  border-bottom: 1px solid #29292e;
+  overflow: hidden;
+}
+.media-import-fixed {
+  flex: 0 0 72px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color: #111;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.media-import-fixed svg { stroke-width: 2.5; }
+.media-import-items {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.media-import-items::-webkit-scrollbar { display: none; }
+.media-import-item {
+  flex: 0 0 112px;
+  min-width: 0;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 7px;
+  border: 1px solid #303037;
+  border-radius: 6px;
+  background: #1a1a1e;
+  color: #c9c9d0;
+  font-size: 9px;
+  overflow: hidden;
+}
+.media-import-item img { width: 25px; height: 25px; object-fit: cover; border-radius: 3px; }
+.media-import-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-track-label { position: relative; }
+.audio-track-add {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: auto;
+  border: 1px solid #55555e;
+  border-radius: 5px;
+  background: #f5f5f5;
+  color: #151519;
+  cursor: pointer;
+}
+.timeline-content { min-height: 0; }
+.audio-edit-dock { width: 100%; }
+.audio-edit-tools, .audio-tool-panel-row {
+  flex-flow: row nowrap !important;
+  white-space: nowrap;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none;
+}
+.audio-edit-tools::-webkit-scrollbar, .audio-tool-panel-row::-webkit-scrollbar { display: none; }
+@media (max-width: 680px) {
+  .editor-workspace { flex: 1 1 auto; min-height: 0; }
+  .preview-panel { padding: 0 4px 1px; }
+  .media-import-strip { min-height: 43px; gap: 6px; padding: 4px 1px; }
+  .media-import-fixed { flex-basis: 64px; height: 32px; font-size: 9px; }
+  .media-import-item { flex-basis: 96px; height: 32px; }
+  .timeline-panel { flex: 0 0 206px; min-height: 190px; }
+  .timeline-content { height: 108px; }
+  .track-labels { width: 62px; flex-basis: 62px; }
+  .track-labels .audio-track-label { gap: 3px; }
+  .audio-track-add { width: 19px; height: 19px; flex-basis: 19px; }
+  .audio-edit-tools button { flex: 0 0 62px; min-width: 62px; }
+}
