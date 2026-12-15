@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Film, Upload, WandSparkles, Download, Music2, Play, Pause, RotateCcw, CheckCircle2 } from "lucide-react";
+import { Film, Upload, WandSparkles, Download, Play, Pause, CheckCircle2 } from "lucide-react";
 
 type Look = "cinematic" | "bright" | "dramatic" | "natural";
 const looks: { id: Look; name: string; description: string; filter: string }[] = [
