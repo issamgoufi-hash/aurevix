@@ -463,3 +463,45 @@ button.studio-card { cursor: pointer; width: 100%; }
   pointer-events: none;
   background: transparent;
 }
+
+
+/* CapCut-inspired audio library and independent audio timeline clips. */
+.audio-library-open { overflow-y: auto; }
+.audio-import-action {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+  padding: 12px 10px; margin: 8px 0; border: 1px solid #303036; border-radius: 9px;
+  background: #1b1b20; color: #eee; cursor: pointer;
+}
+.audio-import-action:hover { background: #25252c; border-color: #555560; }
+.audio-import-action > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.audio-import-action strong { font-size: 11px; font-weight: 650; }
+.audio-import-action small { color: #85858e; font-size: 9px; }
+.audio-action-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; background: #30303a; color: #d6c4ff; }
+.audio-library-heading { display: flex; justify-content: space-between; align-items: center; margin: 19px 0 8px; color: #a5a5ad; font-size: 9px; letter-spacing: .1em; font-weight: 700; }
+.audio-library-heading small { color: #777780; font-size: 9px; letter-spacing: 0; font-weight: 500; }
+.audio-library-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 7px; border-bottom: 1px solid #29292e; color: #bdbdc5; }
+.audio-library-item > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; }
+.audio-library-item small { color: #777780; font: 9px ui-monospace,monospace; }
+.audio-library-item button { border: 0; background: transparent; color: #9999a2; font-size: 17px; cursor: pointer; }
+.audio-library-empty { color: #73737d; font-size: 10px; line-height: 1.6; padding: 8px 2px; }
+.extract-source-list { margin: 5px 0 12px; padding: 10px; border: 1px solid #303036; border-radius: 8px; background: #141417; }
+.extract-source-list > strong { display: block; margin-bottom: 7px; color: #aaaab2; font-size: 9px; }
+.extract-source-list button { width: 100%; display: flex; align-items: center; gap: 7px; padding: 8px 5px; border: 0; border-radius: 5px; background: transparent; color: #c7c7ce; text-align: left; font-size: 9px; cursor: pointer; }
+.extract-source-list button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extract-source-list button:hover { background: #25252b; }
+.extract-source-list .extract-upload { color: #e5d8ff; border-top: 1px solid #303036; border-radius: 0; margin-top: 5px; }
+.imported-audio-clip {
+  color: #f0eaff; border: 1px solid #76639b; border-radius: 5px;
+  background: repeating-linear-gradient(90deg,rgba(190,160,255,.19) 0 2px,transparent 2px 5px),linear-gradient(180deg,#403354,#30263f);
+}
+.imported-audio-clip svg { flex: 0 0 auto; }
+@media (max-width: 680px) {
+  .media-panel.audio-library-open {
+    display: block; position: absolute; z-index: 35; left: 8px; bottom: 8px;
+    width: min(310px, calc(100vw - 16px)); max-height: min(48vh, 360px);
+    overflow-y: auto; padding: 12px; border: 1px solid #393941; border-radius: 12px;
+    background: rgba(18,18,21,.98); box-shadow: 0 12px 40px rgba(0,0,0,.55);
+  }
+  .audio-import-action { padding: 10px 8px; }
+  .audio-library-heading { margin-top: 13px; }
+}
