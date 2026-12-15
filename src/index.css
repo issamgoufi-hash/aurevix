@@ -200,3 +200,38 @@ button.studio-card { cursor: pointer; width: 100%; }
   .timeline-content { height: 108px; }
   .timeline-playhead { height: 94px; }
 }
+
+
+/* Center-locked playhead: the timeline strip moves beneath it. */
+.timeline-panel { flex-basis: 190px; min-height: 150px; padding: 0 12px 7px; }
+.timeline-content { height: 112px; padding-top: 7px; }
+.track-labels { width: 66px; flex-basis: 66px; padding-top: 22px; gap: 5px; }
+.track-labels div { height: 31px; font-size: 8px; }
+.timeline-viewport { flex: 1; min-width: 0; height: 100%; position: relative; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-y; cursor: ew-resize; }
+.timeline-viewport::-webkit-scrollbar { display: none; }
+.timeline-inner { height: 100%; min-width: 100%; position: relative; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.timeline-ruler { height: 22px; position: relative; border-bottom: 1px solid #29292d; margin-bottom: 6px; }
+.ruler-tick { top: 0; height: 22px; font-size: 8px; }
+.timeline-track { height: 31px; margin-bottom: 5px; border-radius: 4px; }
+.video-clip { font-size: 9px; padding: 0 7px; }
+.audio-clip { font-size: 8px; padding: 0 7px; }
+.timeline-playhead { position: absolute; z-index: 8; left: 50%; top: 20px; bottom: 0; width: 1px; pointer-events: none; transform: translateX(-.5px); }
+.playhead-handle { left: -5px; top: 0; width: 11px; height: 11px; }
+.playhead-line { top: 9px; bottom: 0; }
+.timeline-footer { font-size: 8px; padding-top: 1px; }
+@media (max-width: 680px) {
+  .timeline-panel { flex-basis: 164px; min-height: 142px; padding: 0 7px 5px; }
+  .timeline-toolbar { height: 31px; }
+  .timeline-content { height: 96px; padding-top: 5px; }
+  .track-labels { width: 51px; flex-basis: 51px; padding-top: 19px; gap: 4px; }
+  .track-labels div { height: 28px; font-size: 7px; gap: 3px; }
+  .timeline-ruler { height: 20px; margin-bottom: 5px; }
+  .ruler-tick { height: 20px; font-size: 7px; }
+  .timeline-track { height: 28px; margin-bottom: 5px; }
+  .timeline-playhead { top: 17px; }
+  .timeline-footer { font-size: 7px; }
+}
+@media (max-height: 650px) and (max-width: 680px) {
+  .timeline-panel { flex-basis: 148px; min-height: 132px; }
+  .timeline-content { height: 83px; }
+}
