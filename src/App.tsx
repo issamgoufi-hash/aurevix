@@ -91,7 +91,6 @@ export default function App() {
   const pendingSeekRef = useRef<number | null>(null);
   const playheadTimeRef = useRef(0);
   const playbackFrameRef = useRef<number | null>(null);
-  const lastUiTimeRef = useRef(0);
   const desiredScrubTimeRef = useRef<number | null>(null);
 
   const positionedClips = useMemo(() => {
@@ -108,7 +107,6 @@ export default function App() {
     currentTime >= clip.start && (currentTime < clip.end || (index === positionedClips.length - 1 && currentTime <= clip.end))
   ) ?? null;
   const activeClipIndex = activeClip ? positionedClips.findIndex((clip) => clip.id === activeClip.id) : -1;
-  const nextClip = activeClipIndex >= 0 ? positionedClips[activeClipIndex + 1] ?? null : null;
   const centerOffset = viewportWidth / 2;
   const timelineContentWidth = Math.max(1, duration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
