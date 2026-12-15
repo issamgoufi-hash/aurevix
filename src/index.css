@@ -1325,3 +1325,29 @@ button.studio-card { cursor: pointer; width: 100%; }
   .preview-stage { min-height: 180px !important; }
   .timeline-panel { flex: 0 0 206px !important; }
 }
+
+
+/* Mobile editor must stack the preview above the timeline, not place them side by side. */
+@media (max-width: 680px) {
+  .editor-main {
+    flex-direction: column !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+  }
+  .preview-panel {
+    width: 100% !important;
+    height: auto !important;
+    flex: 1 1 0 !important;
+    min-height: 180px !important;
+  }
+  .preview-stage {
+    width: 100% !important;
+    flex: 1 1 0 !important;
+    min-height: 180px !important;
+  }
+  .timeline-panel {
+    width: 100% !important;
+    flex: 0 0 206px !important;
+  }
+}
