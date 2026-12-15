@@ -182,8 +182,11 @@ export default function App() {
           next.controls = false;
           next.muted = muted;
           next.src = clip.url;
-          next.load();
-          if (next.readyState < 3) await waitFor(next, "canplay");
+          if (next.readyState < 3) {
+            const canPlay = waitFor(next, "canplay");
+            next.load();
+            await canPlay;
+          }
           if (!isCurrent() || transitionIndexRef.current !== index) return false;
           const target = Math.min(
             clip.sourceStart + Math.max(0, localTime),
@@ -321,7 +324,11 @@ export default function App() {
       playbackFrameRef.current = null;
       videoRef.current?.pause();
     };
-  }, [playing, imperativePlayback, positionedClips, duration, zoom, muted]);
+  }, [playing, imperativePlayback, positionedClips, duration, zoom]);
+
+  useEffect(() => {
+    if (imperativePlayback && videoRef.current) videoRef.current.muted = muted;
+  }, [muted, imperativePlayback]);
 
   // Scrubbing stays on the regular preview element; playback owns its prepared frame layer.
   useEffect(() => {
@@ -353,7 +360,7 @@ export default function App() {
 
   const importMedia = async (files?: FileList | null) => {
     if (!files?.length) return;
-    setPlaying(false);
+    stopPlayback();
     const incoming: TimelineClip[] = [];
     for (const file of Array.from(files)) {
       if (!file.type.startsWith("video/") && !file.type.startsWith("image/")) continue;
@@ -424,8 +431,7 @@ export default function App() {
       scrubMovedRef.current = true;
       draggingRef.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
-      videoRef.current?.pause();
-      setPlaying(false);
+      stopPlayback();
     }
     event.preventDefault();
     const scroll = Math.max(0, Math.min(duration * zoom, scrubStartScrollLeftRef.current - dx));
