@@ -636,7 +636,6 @@ export default function App() {
   const moveAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
-    event.stopPropagation();
     const deltaX = event.clientX - drag.startX;
     if (drag.mode === "pending-move") {
       // A short tap only selects the clip. A quick swipe is not a move.
@@ -646,8 +645,11 @@ export default function App() {
         drag.longPressTimer = null;
         drag.moved = true;
       }
+      // Let the parent timeline receive this pointer move so it can scrub.
       return;
     }
+    // Once a long-press move or trim is active, this gesture belongs to the clip.
+    event.stopPropagation();
     if (!drag.moved && Math.abs(deltaX) < 2) return;
     drag.moved = true;
     suppressAudioClickRef.current = true;
