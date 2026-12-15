@@ -5,7 +5,7 @@ import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
   SkipBack, SkipForward, Sparkles, Volume2,
-  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal, Layers, ZoomIn
+  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal, Layers
 } from "lucide-react";
 
 type AudioClip = {
@@ -116,7 +116,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [imperativePlayback, setImperativePlayback] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(560);
-  const [zoom, setZoom] = useState(52);
+  const [zoom] = useState(52);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewFrameRef = useRef<HTMLDivElement>(null);
   const previewStageRef = useRef<HTMLDivElement>(null);
@@ -1195,11 +1195,7 @@ export default function App() {
       <section className="timeline-panel">
         <div className="timeline-toolbar">
           <div className="timeline-title"><span>TIMELINE</span><small>{clips.length ? `${clips.length} clips` : "No clips yet"}</small></div>
-          <div className="timeline-actions">
-            <button className="timeline-add-button" onClick={() => fileRef.current?.click()} aria-label="Add media"><Plus size={16} /><span>Add</span></button>
-            <button disabled><Scissors size={16} /> Split</button>
-            <button onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!clips.length} aria-label="Zoom in"><ZoomIn size={16} /></button>
-          </div>
+          <div className="timeline-actions" aria-hidden="true" />
         </div>
         <div className="media-import-strip">
           <button className="media-import-fixed" onClick={() => fileRef.current?.click()} aria-label="رفع فيديو أو صور"><Plus size={18} /><span>إضافة</span></button>
