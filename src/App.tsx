@@ -70,6 +70,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [transitionFrame, setTransitionFrame] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(560);
   const [zoom, setZoom] = useState(52);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -164,6 +165,20 @@ export default function App() {
           // Hold the outgoing final frame until the next video has decoded its first frame.
           video.pause();
         } else {
+          // Preserve the decoded first frame of the incoming clip as a visual bridge.
+          if (nextClip?.type === "video" && nextClipVideoRef.current) {
+            try {
+              const incoming = nextClipVideoRef.current;
+              const canvas = document.createElement("canvas");
+              canvas.width = incoming.videoWidth || 1280;
+              canvas.height = incoming.videoHeight || 720;
+              const context = canvas.getContext("2d");
+              if (context && incoming.readyState >= 2) {
+                context.drawImage(incoming, 0, 0, canvas.width, canvas.height);
+                setTransitionFrame(canvas.toDataURL("image/jpeg", 0.94));
+              }
+            } catch { /* keep the outgoing frame if snapshot capture is unavailable */ }
+          }
           transitionClipRef.current = activeClip.id;
           switchedClip = true;
           if (nextClip) {
@@ -198,6 +213,8 @@ export default function App() {
   // Keep the preview source aligned with the clip under the playhead.
   useEffect(() => {
     transitionClipRef.current = null;
+    if (!nextClip || nextClip.type !== "video") nextClipReadyRef.current = null;
+    else if (nextClipReadyRef.current !== nextClip.id) nextClipReadyRef.current = null;
     const video = videoRef.current;
     if (!activeClip || activeClip.type !== "video" || !video || draggingRef.current) return;
     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
@@ -451,15 +468,32 @@ export default function App() {
                     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                     event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
-                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => { if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek(); }} onPlay={() => setPlaying(true)} />
+                  }} onLoadedData={(event) => {
+                    const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
+                    if (Math.abs(event.currentTarget.currentTime - target) < 0.06) setTransitionFrame(null);
+                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={(event) => {
+                    if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek();
+                    const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
+                    if (Math.abs(event.currentTarget.currentTime - target) < 0.08) setTransitionFrame(null);
+                  }} onPlay={() => setPlaying(true)} />
                 : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
+              {transitionFrame && <img className="transition-frame-overlay" src={transitionFrame} alt="" aria-hidden="true" />}
               {nextClip?.type === "video" && <video key={nextClip.id} ref={nextClipVideoRef} className="next-clip-preload" data-clip-id={nextClip.id} src={nextClip.url} preload="auto" muted playsInline aria-hidden="true" onLoadedMetadata={(event) => {
                 const preloadVideo = event.currentTarget;
-                try {
-                  preloadVideo.currentTime = nextClip.sourceStart;
-                  if (Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.01 && preloadVideo.readyState >= 2) nextClipReadyRef.current = nextClip.id;
-                } catch { /* wait for media metadata */ }
-              }} onLoadedData={() => { if (nextClipVideoRef.current?.dataset.clipId === nextClip.id && !nextClipVideoRef.current.seeking) nextClipReadyRef.current = nextClip.id; }} onSeeked={() => { if (nextClipVideoRef.current?.dataset.clipId === nextClip.id && nextClipVideoRef.current.readyState >= 2) nextClipReadyRef.current = nextClip.id; }} />}
+                try { preloadVideo.currentTime = nextClip.sourceStart; } catch { /* wait for media metadata */ }
+              }} onLoadedData={(event) => {
+                const preloadVideo = event.currentTarget;
+                if (preloadVideo.dataset.clipId === nextClip.id && preloadVideo.readyState >= 2 &&
+                    !preloadVideo.seeking && Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.08) {
+                  nextClipReadyRef.current = nextClip.id;
+                }
+              }} onSeeked={(event) => {
+                const preloadVideo = event.currentTarget;
+                if (preloadVideo.dataset.clipId === nextClip.id && preloadVideo.readyState >= 2 &&
+                    Math.abs(preloadVideo.currentTime - nextClip.sourceStart) < 0.08) {
+                  nextClipReadyRef.current = nextClip.id;
+                }
+              }} />}
             </div>
             <div className="playback-controls">
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
