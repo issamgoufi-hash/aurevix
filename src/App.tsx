@@ -513,6 +513,8 @@ export default function App() {
 
   const addAudioAsset = async (file: File, extracted = false) => {
     if (extracted ? !file.type.startsWith("video/") : !file.type.startsWith("audio/")) return;
+    // Adding an audio asset must never leave preview playback running.
+    stopPlayback();
     const url = URL.createObjectURL(file); objectUrlsRef.current.add(url);
     try {
       const length = await readAudioDuration(url);
@@ -702,6 +704,8 @@ export default function App() {
 
   const startScrub = (event: PointerEvent<HTMLDivElement>) => {
     if (!clips.length || !duration || scrubPointerIdRef.current !== null) return;
+    // Stop video and every synchronized audio track as soon as the timeline is touched.
+    stopPlayback();
     scrubPointerIdRef.current = event.pointerId;
     scrubStartXRef.current = event.clientX;
     scrubStartYRef.current = event.clientY;
