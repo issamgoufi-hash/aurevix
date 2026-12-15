@@ -292,7 +292,8 @@ export default function App() {
         const nextIndex = currentIndex + 1;
         if (nextIndex >= positionedClips.length) { finish(); return; }
         const nextClip = positionedClips[nextIndex];
-        videoRef.current?.pause();
+        // Keep the outgoing frame alive while the incoming clip is finalized.
+        // switchPlaybackItem pauses it only after the next frame is ready.
         void switchPlaybackItem(nextIndex, 0).then((ready) => {
           if (!ready || !isCurrent()) return;
           playheadTimeRef.current = nextClip.start;
