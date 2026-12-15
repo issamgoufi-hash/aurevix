@@ -133,15 +133,20 @@ export default function App() {
     currentTime >= clip.start && (currentTime < clip.end || (index === positionedClips.length - 1 && currentTime <= clip.end))
   ) ?? null;
   const centerOffset = viewportWidth / 2;
-  const timelineContentWidth = Math.max(1, duration * zoom);
+  // Keep the visible timeline wide enough for audio, even before video clips exist.
+  const timelineDisplayDuration = Math.max(
+    20,
+    duration,
+    ...audioClips.map((audio) => audio.start + audio.duration)
+  );
+  const timelineContentWidth = Math.max(1, timelineDisplayDuration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
-  const tickInterval = duration > 1800 ? 300 : duration > 600 ? 60 : duration > 120 ? 15 : 5;
+  const tickInterval = timelineDisplayDuration > 1800 ? 300 : timelineDisplayDuration > 600 ? 60 : timelineDisplayDuration > 120 ? 15 : 5;
   const ticks = useMemo(() => {
-    if (!duration) return [0, 5, 10, 15, 20];
-    const marks = Array.from({ length: Math.floor(duration / tickInterval) + 1 }, (_, index) => index * tickInterval);
-    if (marks[marks.length - 1] < duration) marks.push(duration);
+    const marks = Array.from({ length: Math.floor(timelineDisplayDuration / tickInterval) + 1 }, (_, index) => index * tickInterval);
+    if (marks[marks.length - 1] < timelineDisplayDuration) marks.push(timelineDisplayDuration);
     return marks;
-  }, [duration, tickInterval]);
+  }, [timelineDisplayDuration, tickInterval]);
 
   useEffect(() => () => {
     objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
