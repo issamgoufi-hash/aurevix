@@ -148,7 +148,7 @@ export default function App() {
   const desiredScrubTimeRef = useRef<number | null>(null);
   const lastScrubUiUpdateRef = useRef(0);
   const scrubClipIdRef = useRef<string | null>(null);
-  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "move" | "trim-start" | "trim-end"; moved: boolean } | null>(null);
+  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialEnd: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "move" | "trim-start" | "trim-end"; moved: boolean } | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -600,7 +600,7 @@ export default function App() {
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     audioDragRef.current = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
-      initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
+      initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
       initialWaveform: clip.waveform, mode, moved: false,
     };
     captureTarget.setPointerCapture(event.pointerId);
@@ -626,22 +626,28 @@ export default function App() {
     const sourceWaveform = clip.sourceWaveform.length ? clip.sourceWaveform : drag.initialWaveform;
     const barsPerSecond = sourceWaveform.length / Math.max(sourceDuration, 0.001);
     if (drag.mode === "trim-start") {
-      const trimDelta = Math.max(-Math.min(drag.initialSourceStart, drag.initialStart), Math.min(delta, drag.initialDuration - minimumLength));
+      // Anchor the right edge: only the left trim edge changes position.
+      const minimumStart = Math.max(0, drag.initialEnd - drag.initialDuration);
+      const maximumStart = drag.initialEnd - minimumLength;
+      const nextStart = Math.max(minimumStart, Math.min(maximumStart, drag.initialStart + delta));
+      const trimDelta = nextStart - drag.initialStart;
       const nextSourceStart = drag.initialSourceStart + trimDelta;
-      const nextDuration = drag.initialDuration - trimDelta;
+      const nextDuration = drag.initialEnd - nextStart;
       const from = Math.max(0, Math.floor(nextSourceStart * barsPerSecond));
       const to = Math.min(sourceWaveform.length, Math.ceil((nextSourceStart + nextDuration) * barsPerSecond));
       updateAudioClip(id, {
-        start: Math.max(0, drag.initialStart + trimDelta),
-        sourceStart: nextSourceStart, duration: nextDuration,
+        start: nextStart,
+        sourceStart: nextSourceStart,
+        duration: nextDuration,
         waveform: sourceWaveform.slice(from, Math.max(from + 1, to)),
       });
     } else {
+      // Anchor the left edge: only the right trim edge changes position.
       const maxDuration = Math.max(minimumLength, sourceDuration - drag.initialSourceStart);
-      const nextDuration = Math.max(minimumLength, Math.min(maxDuration, drag.initialDuration + delta));
+      const nextDuration = Math.max(minimumLength, Math.min(maxDuration, drag.initialEnd - drag.initialStart + delta));
       const from = Math.max(0, Math.floor(drag.initialSourceStart * barsPerSecond));
       const to = Math.min(sourceWaveform.length, Math.ceil((drag.initialSourceStart + nextDuration) * barsPerSecond));
-      updateAudioClip(id, { duration: nextDuration, waveform: sourceWaveform.slice(from, Math.max(from + 1, to)) });
+      updateAudioClip(id, { start: drag.initialStart, duration: nextDuration, waveform: sourceWaveform.slice(from, Math.max(from + 1, to)) });
     }
   };
   const endAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
