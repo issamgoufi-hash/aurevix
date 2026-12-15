@@ -275,7 +275,7 @@ export default function App() {
   const applyLatestScrubSeek = () => {
     const requested = desiredScrubTimeRef.current;
     const video = videoRef.current;
-    if (requested === null || !video || video.dataset.clipId !== activeClip?.id || video.readyState < 2 || video.seeking) return;
+    if (requested === null || !activeClip || activeClip.type !== "video" || !video || video.dataset.clipId !== activeClip.id || video.readyState < 2 || video.seeking) return;
     const target = Math.min(activeClip.sourceEnd - 0.03, Math.max(activeClip.sourceStart, activeClip.sourceStart + requested - activeClip.start));
     if (Math.abs(video.currentTime - target) > 0.045) {
       try { video.currentTime = target; } catch { /* wait for the decoder */ }
