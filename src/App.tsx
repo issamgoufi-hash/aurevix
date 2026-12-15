@@ -602,11 +602,9 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     suppressAudioClickRef.current = false;
-    // Trim gestures belong to the grabbed edge itself; body gestures belong to the clip.
-    // This prevents edge drags from bubbling into the clip move gesture.
-    const captureTarget = mode === "move"
-      ? (event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget)
-      : event.currentTarget;
+    // Capture every gesture on the clip so pointer movement stays continuous
+    // even after the trimmed edge changes the clip's width or position.
+    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
@@ -684,9 +682,7 @@ export default function App() {
     event.stopPropagation();
     if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
     audioDragRef.current = null;
-    const captureTarget = drag.mode === "trim-start" || drag.mode === "trim-end"
-      ? event.currentTarget
-      : (event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget);
+    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     if (captureTarget.hasPointerCapture(event.pointerId)) captureTarget.releasePointerCapture(event.pointerId);
   };
   const removeAudioClip = (id: string) => {
@@ -1209,8 +1205,8 @@ export default function App() {
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
-                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
-                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")}><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")}><span /></div>
                     </>}
                   </div>)}
                 </div>
