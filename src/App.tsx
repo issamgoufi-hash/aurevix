@@ -602,7 +602,11 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     suppressAudioClickRef.current = false;
-    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
+    // Trim gestures belong to the grabbed edge itself; body gestures belong to the clip.
+    // This prevents edge drags from bubbling into the clip move gesture.
+    const captureTarget = mode === "move"
+      ? (event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget)
+      : event.currentTarget;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
@@ -680,7 +684,9 @@ export default function App() {
     event.stopPropagation();
     if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
     audioDragRef.current = null;
-    const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
+    const captureTarget = drag.mode === "trim-start" || drag.mode === "trim-end"
+      ? event.currentTarget
+      : (event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget);
     if (captureTarget.hasPointerCapture(event.pointerId)) captureTarget.releasePointerCapture(event.pointerId);
   };
   const removeAudioClip = (id: string) => {
