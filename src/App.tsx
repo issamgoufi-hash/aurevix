@@ -6,6 +6,9 @@ import {
   SkipBack, SkipForward, Sparkles, Volume2, ZoomIn, Image as ImageIcon
 } from "lucide-react";
 
+type AudioClip = {
+  id: string; url: string; name: string; duration: number; start: number; sourceStart: number;
+};
 type TimelineClip = {
   id: string;
   url: string;
@@ -48,6 +51,13 @@ function insertClipAtTime(existing: TimelineClip[], incoming: TimelineClip, requ
   if (!inserted) next.push(incoming);
   return next;
 }
+function readAudioDuration(url: string) {
+  return new Promise<number>((resolve, reject) => {
+    const audio = new Audio(); audio.preload = "metadata";
+    audio.onloadedmetadata = () => resolve(Number.isFinite(audio.duration) ? audio.duration : 0);
+    audio.onerror = () => reject(new Error("Unable to read audio metadata")); audio.src = url;
+  });
+}
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds)) return "00:00";
   const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -66,7 +76,10 @@ function readVideoDuration(url: string) {
 
 export default function App() {
   const [studioOpen, setStudioOpen] = useState(false);
-  const [clips, setClips] = useState<TimelineClip[]>([]);
+
+  const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
+  const [audioPanelOpen, setAudioPanelOpen] = useState(false);
+  const [extractSourceOpen, setExtractSourceOpen] = useState(false);  const [clips, setClips] = useState<TimelineClip[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -80,7 +93,10 @@ export default function App() {
   const scrubHoldFrameRef = useRef<string | null>(null);
   const playbackTokenRef = useRef(0);
   const transitionIndexRef = useRef(-1);
-  const fileRef = useRef<HTMLInputElement>(null);
+
+  const audioFileRef = useRef<HTMLInputElement>(null);
+  const extractFileRef = useRef<HTMLInputElement>(null);
+  const audioElementsRef = useRef(new Map<string, HTMLAudioElement>());  const fileRef = useRef<HTMLInputElement>(null);
   const timelineViewportRef = useRef<HTMLDivElement>(null);
   const objectUrlsRef = useRef(new Set<string>());
   const draggingRef = useRef(false);
@@ -407,6 +423,33 @@ export default function App() {
     if (imperativePlayback && videoRef.current) videoRef.current.muted = muted;
   }, [muted, imperativePlayback]);
 
+  // Keep independent audio clips synchronized with the editor playhead.
+  useEffect(() => {
+    const elements = new Map<string, HTMLAudioElement>();
+    for (const clip of audioClips) { const audio = new Audio(clip.url); audio.preload = "auto"; elements.set(clip.id, audio); audioElementsRef.current.set(clip.id, audio); }
+    let frame = 0;
+    const sync = () => {
+      const time = playheadTimeRef.current;
+      for (const clip of audioClips) {
+        const audio = elements.get(clip.id); if (!audio) continue;
+        const local = time - clip.start;
+        if (playing && local >= 0 && local < clip.duration) {
+          const target = clip.sourceStart + local;
+          if (audio.paused || Math.abs(audio.currentTime - target) > 0.28) { try { audio.currentTime = target; } catch { /* wait for metadata */ } }
+          if (audio.paused) void audio.play().catch(() => {});
+        } else if (!audio.paused) audio.pause();
+      }
+      if (playing) frame = requestAnimationFrame(sync);
+    };
+    if (playing) frame = requestAnimationFrame(sync);
+    else for (const clip of audioClips) { const audio = elements.get(clip.id); if (audio) { audio.pause(); const local = Math.max(0, Math.min(clip.duration, playheadTimeRef.current - clip.start)); try { audio.currentTime = clip.sourceStart + local; } catch { /* wait for metadata */ } } }
+    return () => { if (frame) cancelAnimationFrame(frame); for (const [id, audio] of elements) { audio.pause(); audio.src = ""; audioElementsRef.current.delete(id); } };
+  }, [audioClips, playing]);
+  useEffect(() => {
+    if (playing) return;
+    for (const clip of audioClips) { const audio = audioElementsRef.current.get(clip.id); if (audio) { const local = Math.max(0, Math.min(clip.duration, currentTime - clip.start)); try { audio.currentTime = clip.sourceStart + local; } catch { /* wait for metadata */ } } }
+  }, [currentTime, audioClips, playing]);
+
   // Scrubbing stays on the regular preview element; playback owns its prepared frame layer.
   useEffect(() => {
     if (imperativePlayback) return;
@@ -461,6 +504,27 @@ export default function App() {
     }
     insertImportedClips(incoming);
     if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const addAudioAsset = async (file: File, extracted = false) => {
+    if (extracted ? !file.type.startsWith("video/") : !file.type.startsWith("audio/")) return;
+    const url = URL.createObjectURL(file); objectUrlsRef.current.add(url);
+    try {
+      const length = await readAudioDuration(url);
+      if (!length || !Number.isFinite(length)) throw new Error("Invalid media duration");
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name} — Extracted audio` : file.name, duration: length, start: Math.max(0, playheadTimeRef.current), sourceStart: 0 };
+      setAudioClips((previous) => [...previous, item]); setAudioPanelOpen(true); setExtractSourceOpen(false); setPlaying(false);
+    } catch {
+      URL.revokeObjectURL(url); objectUrlsRef.current.delete(url);
+      window.alert("تعذر قراءة الملف. جرّب ملفاً صوتياً أو فيديو بصيغة مدعومة.");
+    }
+    if (audioFileRef.current) audioFileRef.current.value = "";
+    if (extractFileRef.current) extractFileRef.current.value = "";
+  };
+  const extractAudioFromProjectClip = (clip: TimelineClip) => {
+    if (clip.type !== "video") return;
+    const item: AudioClip = { id: crypto.randomUUID(), url: clip.url, name: `${clip.name} — Extracted audio`, duration: clipDuration(clip), start: Math.max(0, playheadTimeRef.current), sourceStart: clip.sourceStart };
+    setAudioClips((previous) => [...previous, item]); setAudioPanelOpen(true); setExtractSourceOpen(false); setPlaying(false);
   };
 
   const stopPlayback = () => {
@@ -695,15 +759,24 @@ export default function App() {
       <section className="editor-workspace">
         <aside className="tool-rail">
           <button className="rail-tool active"><Film size={19} /><span>Media</span></button>
-          <button className="rail-tool" disabled><AudioLines size={19} /><span>Audio</span></button>
+          <button className={`rail-tool ${audioPanelOpen ? "active" : ""}`} onClick={() => { setAudioPanelOpen((open) => !open); setExtractSourceOpen(false); }}><AudioLines size={19} /><span>Audio</span></button>
           <button className="rail-tool" disabled><Sparkles size={19} /><span>Effects</span></button>
           <button className="rail-tool" disabled><Crop size={19} /><span>Adjust</span></button>
         </aside>
         <div className="editor-main">
-          <div className="media-panel">
+          <div className={`media-panel ${audioPanelOpen ? "audio-library-open" : ""}`}>
+            {audioPanelOpen ? <>
+              <div className="panel-heading"><div><span className="panel-kicker">SOUND WORKSPACE</span><h2>Audio</h2></div><button className="small-icon-button" onClick={() => setAudioPanelOpen(false)} aria-label="Close audio panel">×</button></div>
+              <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>ملف صوتي</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
+              <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>فصل الصوت وإضافته كمسار مستقل</small></span><Plus size={17} /></button>
+              {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
+              <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
+              {audioClips.length ? audioClips.map((audio) => <div className="audio-library-item" key={audio.id}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={() => setAudioClips((items) => items.filter((item) => item.id !== audio.id))}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
+            </> : <>
             <div className="panel-heading"><div><span className="panel-kicker">YOUR PROJECT</span><h2>Media</h2></div><button className="small-icon-button" onClick={() => fileRef.current?.click()} aria-label="Import media"><Plus size={18} /></button></div>
             <button className="import-tile" onClick={() => fileRef.current?.click()}><span className="import-icon"><FolderOpen size={22} /></span><strong>Import media</strong><small>Choose videos or images</small></button>
             {clips.map((clip) => <div className="media-file" key={clip.id}>{clip.type === "image" ? <ImageIcon size={16} /> : <Film size={16} />}<span title={clip.name}>{clip.name}</span></div>)}
+            </>}
           </div>
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
@@ -767,7 +840,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" style={{ width: `${timelineContentWidth}px` }}>
-                  {positionedClips.map((clip) => <div className="audio-clip timeline-audio-clip" key={clip.id} style={{ left: `${clip.start * zoom}px`, width: `${Math.max(clipDuration(clip) * zoom, 8)}px` }}><AudioLines size={11} /><span>{clip.type === "video" ? "Clip audio" : "No audio"}</span></div>)}
+                  {audioClips.map((audio) => <div className="audio-clip timeline-audio-clip imported-audio-clip" key={audio.id} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}><AudioLines size={11} /><span>{audio.name}</span></div>)}
                 </div>
               </div>
             </div>
@@ -776,7 +849,9 @@ export default function App() {
         </div>
         <div className="timeline-footer"><span>{clips.length ? "Drag the timeline beneath the playhead, then Add to insert at that position" : "Import media to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
       </section>
-      <input ref={fileRef} className="hidden-file-input" type="file" accept="video/*,image/*" multiple onChange={(event) => void importMedia(event.target.files)} />
+
+      <input ref={audioFileRef} className="hidden-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addAudioAsset(file); }} />
+      <input ref={extractFileRef} className="hidden-file-input" type="file" accept="video/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) void addAudioAsset(file, true); }} />      <input ref={fileRef} className="hidden-file-input" type="file" accept="video/*,image/*" multiple onChange={(event) => void importMedia(event.target.files)} />
     </main>
   );
 }
