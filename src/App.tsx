@@ -11,6 +11,7 @@ import {
 type AudioClip = {
   id: string; url: string; name: string; duration: number; start: number; sourceStart: number; sourceDuration: number; waveform: number[]; sourceWaveform: number[];
   volume: number; muted: boolean; fadeIn: number; fadeOut: number;
+  speed?: number; effect?: "none" | "echo" | "telephone" | "bass"; enhance?: boolean; noiseReduction?: boolean;
 };
 type TimelineClip = {
   id: string;
@@ -101,6 +102,7 @@ export default function App() {
   const [studioOpen, setStudioOpen] = useState(false);
 
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
+  const [beatResults, setBeatResults] = useState<number[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const [selectedAudioId, setSelectedAudioId] = useState<string | null>(null);
   const [audioToolOpen, setAudioToolOpen] = useState<"trim" | "volume" | "fade" | "effects" | "create" | "translator" | "enhance" | "isolate" | "beats" | "speed" | "noise" | null>(null);
