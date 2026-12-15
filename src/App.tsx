@@ -279,6 +279,8 @@ export default function App() {
     const target = Math.min(activeClip.sourceEnd - 0.03, Math.max(activeClip.sourceStart, activeClip.sourceStart + requested - activeClip.start));
     if (Math.abs(video.currentTime - target) > 0.045) {
       try { video.currentTime = target; } catch { /* wait for the decoder */ }
+    } else {
+      desiredScrubTimeRef.current = null;
     }
   };
 
