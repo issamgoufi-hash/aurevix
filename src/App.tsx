@@ -5,7 +5,7 @@ import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
   SkipBack, SkipForward, Sparkles, Volume2, VolumeX, ZoomIn, Image as ImageIcon,
-  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, AudioEqualizer
+  WandSparkles, Mic2, Languages, Activity, Gauge, AudioWaveform, ShieldCheck, SlidersHorizontal
 } from "lucide-react";
 
 type AudioClip = {
@@ -1199,7 +1199,7 @@ export default function App() {
             <button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}><span className="audio-delete-symbol">×</span><span>حذف</span></button>
             <button className={audioToolOpen === "translator" ? "active" : ""} onClick={() => setAudioToolOpen("translator")}><Languages size={19}/><span>مترجم الصوت</span></button>
             <button className={audioToolOpen === "enhance" ? "active" : ""} onClick={() => setAudioToolOpen("enhance")}><ShieldCheck size={19}/><span>تحسين الصوت</span></button>
-            <button className={audioToolOpen === "isolate" ? "active" : ""} onClick={() => setAudioToolOpen("isolate")}><AudioEqualizer size={19}/><span>عزل الصوت</span></button>
+            <button className={audioToolOpen === "isolate" ? "active" : ""} onClick={() => setAudioToolOpen("isolate")}><SlidersHorizontal size={19}/><span>عزل الصوت</span></button>
             <button className={audioToolOpen === "beats" ? "active" : ""} onClick={() => setAudioToolOpen("beats")}><Activity size={19}/><span>الإيقاع</span></button>
             <button className={audioToolOpen === "speed" ? "active" : ""} onClick={() => setAudioToolOpen("speed")}><Gauge size={19}/><span>السرعة</span></button>
             <button className={audioToolOpen === "noise" ? "active" : ""} onClick={() => setAudioToolOpen("noise")}><AudioLines size={19}/><span>تقليل الضوضاء</span></button>
