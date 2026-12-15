@@ -242,18 +242,45 @@ export default function App() {
       }
 
       if (!isCurrent() || transitionIndexRef.current !== index) return false;
-      const outgoing = videoRef.current;
-      if (outgoing && outgoing !== incoming) outgoing.pause();
-      container.replaceChildren(incoming);
-      videoRef.current = incoming instanceof HTMLVideoElement ? incoming : null;
-      currentIndex = index;
-      transitionIndexRef.current = -1;
-      const globalTime = clip.start + Math.max(0, localTime);
-      playheadTimeRef.current = globalTime;
-      setCurrentTime(globalTime);
+
+      // Keep the outgoing media in the DOM while the incoming media is attached,
+      // started and confirmed to have produced a real video frame.
+      const outgoing = container.lastElementChild as HTMLElement | null;
+      const incomingElement = incoming as HTMLElement;
+      incomingElement.style.position = "absolute";
+      incomingElement.style.inset = "0";
+      incomingElement.style.opacity = "0";
+      incomingElement.style.transition = "opacity 90ms linear";
+      incomingElement.style.zIndex = "2";
+      if (outgoing) {
+        outgoing.style.position = "absolute";
+        outgoing.style.inset = "0";
+        outgoing.style.opacity = "1";
+        outgoing.style.transition = "opacity 90ms linear";
+        outgoing.style.zIndex = "1";
+      }
+      container.appendChild(incomingElement);
+
       if (incoming instanceof HTMLVideoElement) {
-        try { await incoming.play(); }
-        catch {
+        try {
+          await incoming.play();
+          await new Promise<void>((resolve) => {
+            const videoWithFrameCallback = incoming as HTMLVideoElement & {
+              requestVideoFrameCallback?: (callback: () => void) => number;
+            };
+            if (videoWithFrameCallback.requestVideoFrameCallback) {
+              videoWithFrameCallback.requestVideoFrameCallback(() => resolve());
+            } else {
+              const onPlaying = () => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              };
+              if (!incoming.paused) onPlaying();
+              else incoming.addEventListener("playing", onPlaying, { once: true });
+            }
+          });
+        } catch {
+          incoming.pause();
+          incomingElement.remove();
           if (isCurrent()) {
             setPlaying(false);
             setImperativePlayback(false);
@@ -261,6 +288,31 @@ export default function App() {
           return false;
         }
       }
+
+      if (!isCurrent() || transitionIndexRef.current !== index) {
+        if (incoming instanceof HTMLVideoElement) incoming.pause();
+        incomingElement.remove();
+        return false;
+      }
+
+      // Reveal the new frame first; only then stop and remove the previous clip.
+      incomingElement.style.opacity = "1";
+      if (outgoing) {
+        outgoing.style.opacity = "0";
+        window.setTimeout(() => {
+          if (outgoing.isConnected && outgoing.parentElement === container) {
+            if (outgoing instanceof HTMLVideoElement) outgoing.pause();
+            outgoing.remove();
+          }
+        }, 100);
+      }
+      videoRef.current = incoming instanceof HTMLVideoElement ? incoming : null;
+      currentIndex = index;
+      transitionIndexRef.current = -1;
+      const globalTime = clip.start + Math.max(0, localTime);
+      playheadTimeRef.current = globalTime;
+      setCurrentTime(globalTime);
+
       // Decode the following clip while this one is still playing, not at the cut.
       if (index + 1 < positionedClips.length) void prepareItem(index + 1).catch(() => {});
       lastFrameTime = performance.now();
