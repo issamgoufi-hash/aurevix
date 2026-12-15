@@ -417,22 +417,26 @@ button.studio-card { cursor: pointer; width: 100%; }
 
 
 /* Keep the outgoing decoded frame visible while the next clip is prepared. */
-/* Playback layers share one centered grid cell for reliable portrait/landscape alignment. */
+/* Match the original preview's proven flex centering during playback. */
 .preview-stage .playback-preview-frame {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
+  display: block;
   overflow: hidden;
   background: #09090b;
 }
+.preview-stage .playback-media-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 .preview-stage .preview-playback-media {
   position: relative;
-  grid-area: 1 / 1;
   display: block;
-  justify-self: center;
-  align-self: center;
+  flex: 0 1 auto;
   max-width: 100%;
   max-height: 100%;
   width: auto;
