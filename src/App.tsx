@@ -251,22 +251,24 @@ export default function App() {
       // started and confirmed to have produced a real video frame.
       const outgoing = container.lastElementChild as HTMLElement | null;
       const incomingElement = incoming as HTMLElement;
-      incomingElement.style.position = "absolute";
-      incomingElement.style.left = "50%";
-      incomingElement.style.top = "50%";
+      incomingElement.style.position = "relative";
+      incomingElement.style.left = "auto";
+      incomingElement.style.top = "auto";
       incomingElement.style.right = "auto";
       incomingElement.style.bottom = "auto";
-      incomingElement.style.transform = "translate(-50%, -50%) translateZ(0)";
+      incomingElement.style.transform = "translateZ(0)";
+      incomingElement.style.gridArea = "1 / 1";
       incomingElement.style.opacity = "0";
       incomingElement.style.transition = "opacity 90ms linear";
       incomingElement.style.zIndex = "2";
       if (outgoing) {
-        outgoing.style.position = "absolute";
-        outgoing.style.left = "50%";
-        outgoing.style.top = "50%";
+        outgoing.style.position = "relative";
+        outgoing.style.left = "auto";
+        outgoing.style.top = "auto";
         outgoing.style.right = "auto";
         outgoing.style.bottom = "auto";
-        outgoing.style.transform = "translate(-50%, -50%) translateZ(0)";
+        outgoing.style.transform = "translateZ(0)";
+        outgoing.style.gridArea = "1 / 1";
         outgoing.style.opacity = "1";
         outgoing.style.transition = "opacity 90ms linear";
         outgoing.style.zIndex = "1";
