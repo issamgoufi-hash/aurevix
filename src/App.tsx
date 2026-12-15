@@ -627,7 +627,7 @@ export default function App() {
     const barsPerSecond = sourceWaveform.length / Math.max(sourceDuration, 0.001);
     if (drag.mode === "trim-start") {
       // Anchor the right edge: only the left trim edge changes position.
-      const minimumStart = Math.max(0, drag.initialEnd - drag.initialDuration);
+      const minimumStart = Math.max(0, drag.initialStart - drag.initialSourceStart);
       const maximumStart = drag.initialEnd - minimumLength;
       const nextStart = Math.max(minimumStart, Math.min(maximumStart, drag.initialStart + delta));
       const trimDelta = nextStart - drag.initialStart;
