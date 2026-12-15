@@ -945,3 +945,77 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-edit-tools button { flex-basis: 68px; width: 68px; min-width: 68px; min-height: 52px; font-size: 8px; }
   .audio-edit-tools .audio-tool-close { flex-basis: 30px; width: 30px; min-width: 30px; }
 }
+
+
+/* AUREVIX: translucent white CapCut-style audio tool strip */
+.audio-edit-dock {
+  background: rgba(255,255,255,.78);
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.16);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+}
+.audio-edit-tools {
+  background: rgba(255,255,255,.38);
+  border: 1px solid rgba(255,255,255,.58);
+  border-radius: 11px;
+  padding: 5px;
+  gap: 3px;
+}
+.audio-edit-tools button {
+  color: #34343b;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition: background .16s ease, color .16s ease, transform .16s ease;
+}
+.audio-edit-tools button svg { color: #454550; }
+.audio-edit-tools button:hover {
+  background: rgba(255,255,255,.82);
+  color: #17171b;
+}
+.audio-edit-tools button.active {
+  color: #111116;
+  background: rgba(255,255,255,.96);
+  border-color: rgba(70,70,85,.15);
+  box-shadow: 0 2px 8px rgba(25,25,35,.10);
+}
+.audio-edit-tools button.active svg { color: #17171d; }
+.audio-edit-tools .audio-delete-button {
+  color: #c52e43;
+  background: rgba(255,239,241,.62);
+}
+.audio-edit-tools .audio-delete-button .audio-delete-symbol { color: #c52e43; }
+.audio-edit-tools .audio-tool-close {
+  color: #4b4b55;
+  background: rgba(255,255,255,.62);
+}
+.audio-tool-adjust {
+  color: #303039;
+  border-top-color: rgba(50,50,65,.15);
+}
+.audio-tool-adjust label,
+.audio-feature-note { color: #373741; }
+.audio-tool-adjust b { color: #282832; }
+.audio-trim-hint,
+.audio-trim-hint > div { color: #34343d; }
+.audio-tool-adjust input { accent-color: #55556a; }
+@media (max-width: 680px) {
+  .audio-edit-dock {
+    background: rgba(255,255,255,.84);
+    border-radius: 12px;
+    padding: 5px;
+    box-shadow: 0 5px 20px rgba(0,0,0,.18);
+  }
+  .audio-edit-tools {
+    background: rgba(255,255,255,.48);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .audio-edit-tools button {
+    color: #303039;
+    background: transparent;
+  }
+}
