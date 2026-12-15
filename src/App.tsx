@@ -49,7 +49,6 @@ export default function App() {
   const tickInterval = duration > 1800 ? 300 : duration > 600 ? 60 : duration > 120 ? 15 : 5;
   const ticks = useMemo(() => {
     if (!duration) return [0, 5, 10, 15, 20];
-    const count = Math.ceil(duration / tickInterval);
     const marks = Array.from({ length: Math.floor(duration / tickInterval) + 1 }, (_, index) => index * tickInterval);
     if (marks[marks.length - 1] < duration) marks.push(duration);
     return marks;
