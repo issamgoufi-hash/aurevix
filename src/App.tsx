@@ -618,11 +618,9 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     suppressAudioClickRef.current = false;
-    // Keep trim pointer events on the handle that owns the trim handlers.
-    // Body gestures still capture on the stable clip container.
-    const captureTarget = isTrim
-      ? clipElement
-      : clipElement.closest<HTMLDivElement>(".timeline-audio-clip") ?? clipElement;
+    // Capture every gesture on the stable outer clip so React continues
+    // receiving pointermove while the clip width/left are changing during trim.
+    const captureTarget = clipElement.closest<HTMLDivElement>(".timeline-audio-clip") ?? clipElement;
     const drag: NonNullable<typeof audioDragRef.current> = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
@@ -1233,8 +1231,8 @@ export default function App() {
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
-                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" ><span /></div>
-                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" ><span /></div>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)}><span /></div>
                     </>}
                   </div>)}
                 </div>
