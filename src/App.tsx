@@ -1222,16 +1222,13 @@ export default function App() {
               <button onClick={() => extractFileRef.current?.click()}><Scissors size={16}/> استخراج من فيديو</button>
               <button className={voiceRecording ? "recording" : ""} onClick={voiceRecording ? stopVoiceRecording : startVoiceRecording}><Mic2 size={16}/>{voiceRecording ? "إيقاف التسجيل" : "تسجيل تعليق صوتي"}</button>
             </div>}
-            {["effects","translator","enhance","isolate","beats","speed","noise"].includes(audioToolOpen) && <div className="audio-tool-adjust audio-feature-note">
-              {audioToolOpen === "speed" ? "إعداد السرعة: التحكم الفعلي بسرعة المقطع قيد الربط." :
-               audioToolOpen === "beats" ? "تحليل الإيقاع واستخراج علامات النبضات على المسار." :
-               audioToolOpen === "effects" ? "مؤثرات الصدى والروبوت وتغيير النبرة." :
-               audioToolOpen === "translator" ? "تحويل الكلام وترجمته يحتاج خدمة تعرف وترجمة صوتية." :
-               audioToolOpen === "enhance" ? "تحسين الوضوح ومعالجة الصدى والضوضاء." :
-               audioToolOpen === "isolate" ? "فصل الكلام عن الموسيقى يحتاج نموذج فصل صوتي." :
-               "تقليل الضوضاء عبر مرشحات معالجة صوتية."}
-              <small>هذه الأداة لم تُفعّل معالجتها بعد؛ لن نعرض نتيجة وهمية.</small>
-            </div>}
+            {audioToolOpen === "speed" && <div className="audio-tool-adjust"><label><span>سرعة الصوت <b>{(selected.speed ?? 1).toFixed(2)}×</b></span><input aria-label="سرعة الصوت" type="range" min="0.5" max="2" step="0.05" value={selected.speed ?? 1} onChange={(event) => updateAudioClip(selected.id, { speed: Number(event.target.value) })}/></label><small>تتغير سرعة تشغيل هذا المقطع مباشرة من نصف السرعة إلى الضعف.</small></div>}
+            {audioToolOpen === "effects" && <div className="audio-tool-adjust"><label><span>المؤثر الصوتي</span><select value={selected.effect ?? "none"} onChange={(event) => updateAudioClip(selected.id, { effect: event.target.value as AudioClip["effect"] })}><option value="none">الصوت الأصلي</option><option value="echo">صدى Echo</option><option value="telephone">هاتف / راديو</option><option value="bass">صوت عميق</option></select></label><small>تُطبّق المعالجة على معاينة الصوت أثناء التشغيل.</small></div>}
+            {audioToolOpen === "enhance" && <div className="audio-tool-adjust"><label><span>تحسين وضوح الصوت</span><input type="checkbox" checked={Boolean(selected.enhance)} onChange={(event) => updateAudioClip(selected.id, { enhance: event.target.checked })}/></label><small>ضغط ديناميكي لتقليل تفاوت مستوى الصوت وإبراز الكلام.</small></div>}
+            {audioToolOpen === "noise" && <div className="audio-tool-adjust"><label><span>تقليل الضوضاء الأساسية</span><input type="checkbox" checked={Boolean(selected.noiseReduction)} onChange={(event) => updateAudioClip(selected.id, { noiseReduction: event.target.checked })}/></label><small>مرشحات ترددات لتخفيف الضجيج المنخفض والعالي؛ ليست إزالة ذكية كاملة للضوضاء.</small></div>}
+            {audioToolOpen === "beats" && <div className="audio-tool-adjust audio-feature-note"><button onClick={() => { const wave = selected.sourceWaveform.length ? selected.sourceWaveform : selected.waveform; const step = (selected.sourceDuration || selected.duration) / Math.max(1, wave.length); const average = wave.reduce((sum, value) => sum + value, 0) / Math.max(1, wave.length); const threshold = Math.max(0.28, average * 1.65); const found: number[] = []; for (let i = 1; i < wave.length - 1; i++) if (wave[i] >= threshold && wave[i] >= wave[i - 1] && wave[i] > wave[i + 1] && (!found.length || i * step - found[found.length - 1] >= 0.28)) found.push(i * step); setBeatResults(found); }}>تحليل النبضات الصوتية</button><small>{beatResults.length ? `تم رصد ${beatResults.length} قمة صوتية تقريبية: ${beatResults.slice(0, 12).map(formatTime).join(" · ")}` : "اضغط للتحليل واستخراج علامات القمم من الموجة الصوتية."}</small></div>}
+            {audioToolOpen === "translator" && <div className="audio-tool-adjust audio-feature-note">ترجمة الكلام تتطلب تحويل الكلام إلى نص ثم محرك ترجمة. لم نربط خدمة ترجمة خارجية بعد، لذلك لن ندّعي أن الترجمة تعمل.</div>}
+            {audioToolOpen === "isolate" && <div className="audio-tool-adjust audio-feature-note">عزل الصوت البشري عن الموسيقى يحتاج نموذج فصل مصادر صوتية. مرشحات التردد وحدها لا تفصل المسارات بشكل صحيح، ولن نعرضها كعزل حقيقي.</div>}
           </div>}
         </div>; })()}
         <div className="timeline-footer"><span>{clips.length ? "Drag the timeline beneath the playhead, then Add to insert at that position" : "Import media to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
