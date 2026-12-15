@@ -1233,8 +1233,8 @@ export default function App() {
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
-                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")} onPointerMove={(event) => { event.stopPropagation(); moveAudioDrag(event, audio.id); }} onPointerUp={(event) => { event.stopPropagation(); endAudioDrag(event, audio.id); }} onPointerCancel={(event) => { event.stopPropagation(); endAudioDrag(event, audio.id); }} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) { if (audioDragRef.current.longPressTimer !== null) window.clearTimeout(audioDragRef.current.longPressTimer); audioDragRef.current = null; } }}><span /></div>
-                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")} onPointerMove={(event) => { event.stopPropagation(); moveAudioDrag(event, audio.id); }} onPointerUp={(event) => { event.stopPropagation(); endAudioDrag(event, audio.id); }} onPointerCancel={(event) => { event.stopPropagation(); endAudioDrag(event, audio.id); }} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) { if (audioDragRef.current.longPressTimer !== null) window.clearTimeout(audioDragRef.current.longPressTimer); audioDragRef.current = null; } }}><span /></div>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" ><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" ><span /></div>
                     </>}
                   </div>)}
                 </div>
