@@ -164,6 +164,53 @@ export default function App() {
         element.addEventListener(errorName, fail, { once: true });
       });
 
+    const preparedItems = new Map<number, Promise<HTMLVideoElement | HTMLImageElement>>();
+    const prepareItem = (index: number): Promise<HTMLVideoElement | HTMLImageElement> => {
+      const existing = preparedItems.get(index);
+      if (existing) return existing;
+      const task = (async () => {
+        const clip = positionedClips[index];
+        if (!clip) throw new Error("Preview clip not found");
+        if (clip.type === "video") {
+          const video = document.createElement("video");
+          video.className = "preview-playback-media";
+          video.playsInline = true;
+          video.preload = "auto";
+          video.controls = false;
+          video.muted = muted;
+          video.src = clip.url;
+          if (video.readyState < 3) {
+            const canPlay = waitFor(video, "canplay");
+            video.load();
+            await canPlay;
+          }
+          if (clip.sourceStart > 0.04) {
+            const seeked = waitFor(video, "seeked");
+            video.currentTime = clip.sourceStart;
+            await seeked;
+          }
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          );
+          if (video.readyState < 2) throw new Error("Preview frame is not ready");
+          return video;
+        }
+        const image = document.createElement("img");
+        image.className = "preview-playback-media";
+        image.alt = clip.name;
+        image.src = clip.url;
+        if (typeof image.decode === "function") await image.decode();
+        else if (!image.complete) await new Promise<void>((resolve, reject) => {
+          image.onload = () => resolve();
+          image.onerror = () => reject(new Error("Preview image failed to load"));
+        });
+        return image;
+      })();
+      preparedItems.set(index, task);
+      void task.catch(() => preparedItems.delete(index));
+      return task;
+    };
+
     const switchPlaybackItem = async (index: number, localTime: number) => {
       if (!container || !isCurrent() || transitionIndexRef.current === index) return false;
       transitionIndexRef.current = index;
@@ -171,49 +218,19 @@ export default function App() {
       if (!clip) return false;
       let incoming: HTMLVideoElement | HTMLImageElement;
       try {
-        if (clip.type === "video") {
-          const next = document.createElement("video");
-          next.className = "preview-playback-media";
-          next.playsInline = true;
-          next.preload = "auto";
-          next.controls = false;
-          next.muted = muted;
-          next.src = clip.url;
-          if (next.readyState < 3) {
-            const canPlay = waitFor(next, "canplay");
-            next.load();
-            await canPlay;
-          }
-          if (!isCurrent() || transitionIndexRef.current !== index) return false;
+        incoming = await prepareItem(index);
+        preparedItems.delete(index);
+        if (incoming instanceof HTMLVideoElement) {
           const target = Math.min(
             clip.sourceStart + Math.max(0, localTime),
             Math.max(clip.sourceStart, clip.sourceEnd - 0.04)
           );
-          if (Math.abs(next.currentTime - target) > 0.04) {
-            const seeked = waitFor(next, "seeked");
-            next.currentTime = target;
+          if (Math.abs(incoming.currentTime - target) > 0.04) {
+            const seeked = waitFor(incoming, "seeked");
+            incoming.currentTime = target;
             await seeked;
           }
-          if (!isCurrent() || transitionIndexRef.current !== index || next.readyState < 2) return false;
-          // Do not wait for requestVideoFrameCallback while paused: some mobile
-          // browsers only submit that callback after playback has already begun.
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          );
-          if (!isCurrent() || transitionIndexRef.current !== index || next.readyState < 2) return false;
-          incoming = next;
-        } else {
-          const image = document.createElement("img");
-          image.className = "preview-playback-media";
-          image.alt = clip.name;
-          image.src = clip.url;
-          if (typeof image.decode === "function") await image.decode();
-          else if (!image.complete) await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error("Preview image failed to load"));
-          });
-          if (!isCurrent() || transitionIndexRef.current !== index) return false;
-          incoming = image;
+          if (!isCurrent() || transitionIndexRef.current !== index || incoming.readyState < 2) return false;
         }
       } catch {
         if (isCurrent()) {
@@ -244,6 +261,8 @@ export default function App() {
           return false;
         }
       }
+      // Decode the following clip while this one is still playing, not at the cut.
+      if (index + 1 < positionedClips.length) void prepareItem(index + 1).catch(() => {});
       lastFrameTime = performance.now();
       return isCurrent();
     };
