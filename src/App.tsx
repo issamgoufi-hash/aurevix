@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent } from "react";
+import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } from "mediabunny";
 import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
   Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2,
@@ -15,6 +16,7 @@ type TimelineClip = {
   url: string;
   name: string;
   type: "video" | "image";
+  file?: File;
   sourceStart: number;
   sourceEnd: number;
 };
@@ -567,7 +569,7 @@ export default function App() {
       } else {
         try {
           const length = await readVideoDuration(url);
-          if (length > 0) incoming.push({ id: crypto.randomUUID(), url, name: file.name, type: "video", sourceStart: 0, sourceEnd: length });
+          if (length > 0) incoming.push({ id: crypto.randomUUID(), url, name: file.name, type: "video", file, sourceStart: 0, sourceEnd: length });
           else {
             URL.revokeObjectURL(url);
             objectUrlsRef.current.delete(url);
@@ -678,139 +680,69 @@ export default function App() {
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
   };
 
-  const extractAudioFromVideo = async (url: string, name: string, sourceStart = 0, sourceEnd?: number, revokeSource = false, timelineStart = playheadTimeRef.current) => {
-    const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
-    video.preload = "auto";
-    video.playsInline = true;
-    // Keep extraction silent; captureStream still records the media audio track.
-    video.muted = true;
-    video.volume = 0;
-    video.crossOrigin = "anonymous";
-    video.src = url;
-    let capturedStream: MediaStream | null = null;
-    let extractionAudioContext: AudioContext | null = null;
-    let recorder: MediaRecorder | null = null;
+  const extractAudioFromVideo = async (source: Blob, name: string, sourceStart = 0, sourceEnd?: number, timelineStart = playheadTimeRef.current) => {
+    let input: Input | null = null;
     setExtractingAudio(true);
-    setExtractStatus("جاري تحميل الفيديو وتجهيز الصوت…");
+    setExtractStatus("جاري قراءة مسار الصوت…");
     try {
-      await new Promise<void>((resolve, reject) => {
-        const onReady = () => { cleanup(); resolve(); };
-        const onError = () => { cleanup(); reject(new Error("تعذر قراءة الفيديو. جرّب ملف MP4 آخر.")); };
-        const cleanup = () => {
-          video.removeEventListener("loadedmetadata", onReady);
-          video.removeEventListener("error", onError);
-        };
-        video.addEventListener("loadedmetadata", onReady, { once: true });
-        video.addEventListener("error", onError, { once: true });
-        video.load();
+      // Demux the original audio track instead of playing the video in real time.
+      // AAC audio is copied directly into an audio-only MP4 whenever possible.
+      input = new Input({
+        formats: ALL_FORMATS,
+        source: new BlobSource(source),
       });
+      const audioTrack = await input.getPrimaryAudioTrack();
+      if (!audioTrack) throw new Error("لم يتم العثور على مسار صوت داخل هذا الفيديو.");
+
+      const audioDuration = await audioTrack.computeDuration();
       const startAt = Math.max(0, sourceStart);
-      const endAt = Math.min(sourceEnd ?? video.duration, video.duration);
-      const sourceDuration = endAt - startAt;
-      if (!Number.isFinite(sourceDuration) || sourceDuration <= 0) throw new Error("مدة الفيديو غير صالحة.");
-      if (Math.abs(video.currentTime - startAt) > 0.05) {
-        await new Promise<void>((resolve, reject) => {
-          const onSeeked = () => { cleanup(); resolve(); };
-          const onError = () => { cleanup(); reject(new Error("تعذر الانتقال إلى موضع الصوت.")); };
-          const cleanup = () => {
-            video.removeEventListener("seeked", onSeeked);
-            video.removeEventListener("error", onError);
-          };
-          video.addEventListener("seeked", onSeeked, { once: true });
-          video.addEventListener("error", onError, { once: true });
-          video.currentTime = startAt;
-        });
-      }
-      if (typeof MediaRecorder === "undefined") throw new Error("استخراج الصوت غير مدعوم في هذا المتصفح.");
-
-      // CapCut-style workflow: play the source silently, record only its audio track,
-      // then import the resulting audio as a separate editable timeline clip.
-      const capture = video.captureStream || video.mozCaptureStream;
-      if (capture) {
-        capturedStream = capture.call(video);
-      } else if (typeof AudioContext !== "undefined" || typeof (window as any).webkitAudioContext !== "undefined") {
-        const AudioContextConstructor = window.AudioContext || (window as any).webkitAudioContext;
-        extractionAudioContext = new AudioContextConstructor();
-        const sourceNode = extractionAudioContext.createMediaElementSource(video);
-        const audioDestination = extractionAudioContext.createMediaStreamDestination();
-        sourceNode.connect(audioDestination);
-        capturedStream = audioDestination.stream;
-      } else {
-        throw new Error("متصفحك لا يدعم استخراج الصوت. جرّب Chrome أو حدّث المتصفح.");
+      const endAt = Math.min(sourceEnd ?? audioDuration, audioDuration);
+      if (!Number.isFinite(endAt - startAt) || endAt <= startAt) {
+        throw new Error("مدة الصوت في هذا الفيديو غير صالحة.");
       }
 
-      const audioTracks = capturedStream.getAudioTracks();
-      if (!audioTracks.length) throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");
-      const outputStream = new MediaStream(audioTracks);
-      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
-      recorder = mimeType ? new MediaRecorder(outputStream, { mimeType }) : new MediaRecorder(outputStream);
-      const chunks: Blob[] = [];
-      setExtractStatus("جاري استخراج الصوت… انتظر حتى يكتمل الفيديو.");
-
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        let settled = false;
-        let stopRequested = false;
-        const finish = () => {
-          if (stopRequested || settled) return;
-          stopRequested = true;
-          if (recorder!.state === "recording") recorder!.stop();
-          else fail(new Error("تعذر إكمال تسجيل الصوت."));
-        };
-        const cleanup = () => {
-          video.removeEventListener("ended", finish);
-          video.removeEventListener("timeupdate", checkEnd);
-          window.clearTimeout(timeoutId);
-        };
-        const fail = (error: Error) => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          reject(error);
-        };
-        const checkEnd = () => {
-          if (video.currentTime >= endAt - 0.06 || video.ended) finish();
-        };
-        const timeoutId = window.setTimeout(() => {
-          if (recorder!.state === "recording") finish();
-          else fail(new Error("انتهت مهلة استخراج الصوت. جرّب فيديو أقصر."));
-        }, Math.min(Math.max(sourceDuration * 1000 + 20000, 30000), 15 * 60 * 1000));
-        recorder!.ondataavailable = (event) => {
-          if (event.data.size > 0) chunks.push(event.data);
-        };
-        recorder!.onerror = () => fail(new Error("حدث خطأ أثناء تسجيل الصوت."));
-        recorder!.onstop = () => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          const result = new Blob(chunks, { type: recorder!.mimeType || "audio/webm" });
-          if (result.size > 0) resolve(result);
-          else reject(new Error("لم يتم التقاط صوت. تأكد أن الفيديو يحتوي على صوت."));
-        };
-        video.addEventListener("ended", finish);
-        video.addEventListener("timeupdate", checkEnd);
-        try {
-          if (extractionAudioContext?.state === "suspended") void extractionAudioContext.resume();
-          recorder!.start(250);
-          void video.play().catch(() => fail(new Error("تعذر تشغيل الفيديو لاستخراج الصوت. اضغط مرة أخرى أو جرّب Chrome.")));
-        } catch {
-          fail(new Error("تعذر بدء استخراج الصوت. جرّب مرة أخرى."));
-        }
+      const output = new Output({
+        format: new Mp4OutputFormat(),
+        target: new BufferTarget(),
+      });
+      const trimNeeded = startAt > 0.001 || endAt < audioDuration - 0.05;
+      const conversion = await Conversion.init({
+        input,
+        output,
+        tracks: "primary",
+        video: { discard: true },
+        ...(trimNeeded ? { trim: { start: startAt, end: endAt } } : {}),
       });
 
-      const outputType = blob.type || recorder.mimeType || "audio/webm";
-      const extension = outputType.includes("mp4") ? "m4a" : "webm";
-      const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.${extension}`, { type: outputType });
-      await addAudioAsset(file, true, sourceDuration, timelineStart);
-      setExtractStatus("تم استخراج الصوت وإضافته إلى Audio 1.");
+      if (!conversion.isValid || !conversion.utilizedTracks.some((track) => track.type === "audio")) {
+        const reason = conversion.discardedTracks.find((item) => item.track.type === "audio")?.reason;
+        if (reason === "undecodable_source_codec") {
+          throw new Error("صيغة الصوت داخل الفيديو غير مدعومة على هذا المتصفح.");
+        }
+        throw new Error("تعذر تجهيز مسار الصوت لهذا الفيديو. جرّب ملف MP4 بصوت AAC.");
+      }
+
+      conversion.onProgress = (progress) => {
+        setExtractStatus(`جاري فصل الصوت… ${Math.round(progress * 100)}%`);
+      };
+      await conversion.execute();
+      const audioData = output.target.buffer;
+      if (!audioData || audioData.byteLength === 0) {
+        throw new Error("لم ينتج ملف صوتي. تأكد أن الفيديو يحتوي على صوت.");
+      }
+
+      const audioFile = new File(
+        [audioData as BlobPart],
+        `${name.replace(/\\.[^.]+$/, "")}-audio.m4a`,
+        { type: "audio/mp4" },
+      );
+      await addAudioAsset(audioFile, true, endAt - startAt, timelineStart);
+      setExtractStatus("تم فصل الصوت وإضافته إلى Audio 1.");
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
+      setExtractStatus("تعذر استخراج الصوت.");
     } finally {
-      capturedStream?.getTracks().forEach((track) => track.stop());
-      if (extractionAudioContext && extractionAudioContext.state !== "closed") await extractionAudioContext.close().catch(() => {});
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      if (revokeSource) URL.revokeObjectURL(url);
+      input?.dispose();
       setExtractingAudio(false);
       window.setTimeout(() => setExtractStatus(""), 3500);
     }
@@ -819,12 +751,18 @@ export default function App() {
     if (clip.type !== "video") return;
     setExtractSourceOpen(false);
     const timelineClip = positionedClips.find((item) => item.id === clip.id);
-    void extractAudioFromVideo(clip.url, clip.name, clip.sourceStart, clip.sourceEnd, false, timelineClip?.start ?? playheadTimeRef.current);
+    const source = clip.file
+      ? Promise.resolve(clip.file)
+      : fetch(clip.url).then((response) => {
+          if (!response.ok) throw new Error("تعذر قراءة ملف الفيديو من المشروع.");
+          return response.blob();
+        });
+    void source.then((file) => extractAudioFromVideo(file, clip.name, clip.sourceStart, clip.sourceEnd, timelineClip?.start ?? playheadTimeRef.current))
+      .catch((error) => window.alert(error instanceof Error ? error.message : "تعذر فتح ملف الفيديو."));
   };
   const extractAudioFromFile = (file: File) => {
-    const url = URL.createObjectURL(file);
     setExtractSourceOpen(false);
-    void extractAudioFromVideo(url, file.name, 0, undefined, true);
+    void extractAudioFromVideo(file, file.name);
   };
 
   const stopPlayback = () => {
