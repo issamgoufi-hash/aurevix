@@ -3,13 +3,13 @@ import type { PointerEvent } from "react";
 import { ALL_FORMATS, BlobSource, BufferTarget, Conversion, Input, Mp4OutputFormat, Output } from "mediabunny";
 import {
   Aperture, ArrowLeft, AudioLines, Music2, Clapperboard, Crop, Film, FolderOpen,
-  Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2,
-  SkipBack, SkipForward, Sparkles, Volume2, ZoomIn, Image as ImageIcon
+  Maximize2, MoreHorizontal, Pause, Play, Plus, Scissors, Settings2, Copy,
+  SkipBack, SkipForward, Sparkles, Volume2, VolumeX, ZoomIn, Image as ImageIcon
 } from "lucide-react";
 
 type AudioClip = {
   id: string; url: string; name: string; duration: number; start: number; sourceStart: number; sourceDuration: number; waveform: number[]; sourceWaveform: number[];
-  volume: number; fadeIn: number; fadeOut: number;
+  volume: number; muted: boolean; fadeIn: number; fadeOut: number;
 };
 type TimelineClip = {
   id: string;
@@ -505,7 +505,7 @@ export default function App() {
           const target = clip.sourceStart + local;
           const fadeInLevel = clip.fadeIn > 0 ? Math.min(1, local / clip.fadeIn) : 1;
           const fadeOutLevel = clip.fadeOut > 0 ? Math.min(1, (clip.duration - local) / clip.fadeOut) : 1;
-          audio.volume = Math.max(0, Math.min(1, clip.volume * fadeInLevel * fadeOutLevel));
+          audio.volume = clip.muted ? 0 : Math.max(0, Math.min(1, clip.volume * fadeInLevel * fadeOutLevel));
           if (audio.paused || Math.abs(audio.currentTime - target) > 0.28) { try { audio.currentTime = target; } catch { /* wait for metadata */ } }
           if (audio.paused) {
             const session = audioPlaybackSessionRef.current;
@@ -586,7 +586,7 @@ export default function App() {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform">>) => {
+  const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "muted" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform">>) => {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
   const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, mode: "move" | "trim-start" | "trim-end" = "move") => {
@@ -661,6 +661,14 @@ export default function App() {
       objectUrlsRef.current.delete(removed.url);
     }
   };
+  const duplicateSelectedAudio = () => {
+    const selected = audioClips.find((item) => item.id === selectedAudioId);
+    if (!selected) return;
+    const duplicate: AudioClip = { ...selected, id: crypto.randomUUID(), start: selected.start + selected.duration };
+    setAudioClips((items) => [...items, duplicate]);
+    setSelectedAudioId(duplicate.id);
+    setAudioToolOpen("trim");
+  };
   const splitSelectedAudio = () => {
     const selected = audioClips.find((item) => item.id === selectedAudioId);
     if (!selected) return;
@@ -695,7 +703,7 @@ export default function App() {
       try { length = await readAudioDuration(url); } catch { /* use the source video's known duration */ }
       if (!Number.isFinite(length) || length <= 0) length = durationFallback;
       if (!Number.isFinite(length) || length <= 0) throw new Error("Invalid media duration");
-      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, sourceDuration: length, waveform: [], sourceWaveform: [], volume: 1, fadeIn: 0, fadeOut: 0 };
+      const item: AudioClip = { id: crypto.randomUUID(), url, name: extracted ? `${file.name.replace(/-audio\\.webm$/i, "")} — Extracted audio` : file.name, duration: length, start: Math.max(0, startAt), sourceStart: 0, sourceDuration: length, waveform: [], sourceWaveform: [], volume: 1, muted: false, fadeIn: 0, fadeOut: 0 };
       setAudioClips((previous) => [...previous, item]);
       // Add the extracted track immediately; waveform decoding must never delay extraction.
       window.setTimeout(() => {
@@ -1180,6 +1188,8 @@ export default function App() {
             <button className={audioToolOpen === "volume" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "volume" ? "trim" : "volume")}><Volume2 size={17}/><span>الصوت</span></button>
             <button className={audioToolOpen === "fade" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "fade" ? "trim" : "fade")}><AudioLines size={17}/><span>التلاشي</span></button>
             <button onClick={splitSelectedAudio}><Scissors size={17}/><span>تقسيم</span></button>
+            <button onClick={duplicateSelectedAudio}><Copy size={17}/><span>تكرار</span></button>
+            <button className={selected.muted ? "active" : ""} onClick={() => updateAudioClip(selected.id, { muted: !selected.muted })}>{selected.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}<span>{selected.muted ? "إلغاء الكتم" : "كتم"}</span></button>
             <button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}><span className="audio-delete-symbol">×</span><span>حذف</span></button>
             <button className="audio-tool-close" aria-label="إغلاق أدوات الصوت" onClick={() => { setSelectedAudioId(null); setAudioToolOpen(null); }}>×</button>
           </div>
