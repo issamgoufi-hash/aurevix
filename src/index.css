@@ -744,3 +744,54 @@ button.studio-card { cursor: pointer; width: 100%; }
     min-height: 196px;
   }
 }
+
+
+/* CapCut-style audio selection frame and draggable trim edges. */
+.timeline-audio-clip {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.timeline-audio-clip.selected-audio-clip {
+  outline: 2px solid #f0dcff;
+  outline-offset: -2px;
+  box-shadow: 0 0 0 2px rgba(190,153,238,.28), 0 0 12px rgba(176,132,229,.2);
+}
+.audio-trim-handle {
+  position: absolute;
+  z-index: 6;
+  top: -1px;
+  bottom: -1px;
+  width: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #fff;
+  background: rgba(232,211,255,.96);
+  box-shadow: 0 0 7px rgba(0,0,0,.65);
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+.audio-trim-start {
+  left: -1px;
+  border-radius: 4px 0 0 4px;
+}
+.audio-trim-end {
+  right: -1px;
+  border-radius: 0 4px 4px 0;
+}
+.audio-trim-handle span {
+  display: block;
+  width: 3px;
+  height: 48%;
+  min-height: 10px;
+  border-radius: 3px;
+  background: #49345f;
+}
+.audio-waveform,
+.audio-clip-name { pointer-events: none; }
+@media (max-width: 680px) {
+  .audio-trim-handle { width: 14px; }
+  .audio-trim-handle span { width: 3px; }
+}
