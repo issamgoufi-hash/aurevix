@@ -889,3 +889,59 @@ button.studio-card { cursor: pointer; width: 100%; }
   .audio-edit-dock { padding: 5px 4px; }
   .audio-trim-hint { font-size: 9px; }
 }
+
+
+/* AUREVIX audio tools: CapCut mobile bottom dock, icon above label, one scrollable row. */
+.audio-edit-dock { overflow: hidden; }
+.audio-edit-tools {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 3px 2px 5px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+.audio-edit-tools::-webkit-scrollbar { display: none; }
+.audio-edit-tools button {
+  flex: 0 0 70px;
+  width: 70px;
+  min-width: 70px;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 2px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  font-size: 9px;
+  color: #d8d5df;
+  border-radius: 8px;
+}
+.audio-edit-tools button svg { flex: 0 0 19px; }
+.audio-edit-tools button span { display: block; max-width: 100%; }
+.audio-edit-tools button.active { background: #393044; color: #ead8ff; }
+.audio-edit-tools button.audio-delete-button { color: #ff9ca9; }
+.audio-edit-tools .audio-tool-close {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  min-height: 42px;
+  align-self: center;
+  font-size: 18px;
+}
+.audio-feature-note { display: flex; flex-direction: column; gap: 6px; font-size: 10px; line-height: 1.5; color: #e2d8ef; }
+.audio-feature-note small { color: #a39aaa; font-size: 9px; }
+@media (max-width: 680px) {
+  .audio-edit-tools { gap: 1px; padding-inline: 1px; }
+  .audio-edit-tools button { flex-basis: 68px; width: 68px; min-width: 68px; min-height: 52px; font-size: 8px; }
+  .audio-edit-tools .audio-tool-close { flex-basis: 30px; width: 30px; min-width: 30px; }
+}
