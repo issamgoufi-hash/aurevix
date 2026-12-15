@@ -3,7 +3,7 @@ import { Film, Upload, WandSparkles, Download, Play, Pause, CheckCircle2 } from 
 
 type Look = "cinematic" | "bright" | "dramatic" | "natural";
 const looks: { id: Look; name: string; description: string; filter: string }[] = [
-  { id: "cinematic", name: "سينمائي", description: "ألوان دافئة وتباين أوضح", filter: "contrast(1.16) saturate(1.12) brightness(1.03) sepia(.08)" },
+  { id: "cinematic", name: "سينمائي", description: "تدرج سينمائي وظلال عميقة وإضاءات دافئة", filter: "contrast(1.22) saturate(1.08) brightness(1.015) sepia(.10)" },
   { id: "bright", name: "مشرق", description: "سطوع وألوان أكثر حيوية", filter: "brightness(1.12) contrast(1.06) saturate(1.22)" },
   { id: "dramatic", name: "درامي", description: "ظلال أعمق وتباين قوي", filter: "contrast(1.3) saturate(.88) brightness(.96)" },
   { id: "natural", name: "طبيعي", description: "تحسين خفيف مع الحفاظ على الألوان", filter: "contrast(1.06) saturate(1.05) brightness(1.03)" },
@@ -98,6 +98,24 @@ export default function App() {
         ctx.filter = currentLook.filter;
         ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, width, height);
         ctx.filter = "none";
+        if (look === "cinematic") {
+          ctx.save();
+          ctx.globalCompositeOperation = "soft-light";
+          const warm = ctx.createLinearGradient(0, 0, 0, height);
+          warm.addColorStop(0, "rgba(255,190,125,.13)");
+          warm.addColorStop(.48, "rgba(0,0,0,0)");
+          warm.addColorStop(1, "rgba(15,35,55,.20)");
+          ctx.fillStyle = warm;
+          ctx.fillRect(0, 0, width, height);
+          ctx.globalCompositeOperation = "multiply";
+          const vignette = ctx.createRadialGradient(width / 2, height / 2, height * .20, width / 2, height / 2, height * .72);
+          vignette.addColorStop(0, "rgba(0,0,0,0)");
+          vignette.addColorStop(.72, "rgba(0,0,0,.10)");
+          vignette.addColorStop(1, "rgba(0,0,0,.48)");
+          ctx.fillStyle = vignette;
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
         if (title.trim()) {
           ctx.fillStyle = "rgba(0,0,0,.38)";
           ctx.fillRect(0, height - 280, width, 180);
