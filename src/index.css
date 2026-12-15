@@ -554,3 +554,21 @@ button.studio-card { cursor: pointer; width: 100%; }
     border-radius: 16px;
   }
 }
+
+/* CapCut-style music tool and voiceover recording state. */
+.music-tool svg { stroke-width: 2.1; }
+.music-tool.active { color: #f7f7fb; background: #28232f; }
+.audio-panel-card .audio-import-action { min-height: 66px; }
+.audio-panel-card .voiceover-action.recording {
+  border-color: #d64b58;
+  background: rgba(150, 35, 48, .18);
+}
+.record-indicator {
+  flex: 0 0 auto;
+  color: #ee6875;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .06em;
+}
+.voiceover-action.recording .record-indicator { animation: voice-record-pulse 1.1s ease-in-out infinite; }
+@keyframes voice-record-pulse { 50% { opacity: .35; } }
