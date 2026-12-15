@@ -311,3 +311,9 @@ button.studio-card { cursor: pointer; width: 100%; }
   .editor-workspace { gap: 0; }
   .editor-main { padding: 0; }
 }
+
+
+/* Prevent the browser's native touch gesture from nudging the timeline on tap. */
+@media (max-width: 680px) {
+  .timeline-viewport { touch-action: none; }
+}
