@@ -672,9 +672,8 @@ export default function App() {
           setAudioClips((previous) => previous.map((clip) => clip.id === item.id ? { ...clip, waveform } : clip));
         }).catch(() => {});
       }, 250);
-      // Reveal the timeline after import/extraction; the audio workspace overlay would cover the new clip.
-      setSelectedAudioId(item.id);
-      setAudioPanelOpen(false);
+      // Keep the Audio 1 workspace open so the newly extracted clip is visible.
+      setAudioPanelOpen(true);
       setExtractSourceOpen(false);
       setPlaying(false);
     } catch {
