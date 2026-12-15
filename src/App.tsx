@@ -99,6 +99,8 @@ export default function App() {
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const [extractSourceOpen, setExtractSourceOpen] = useState(false);
+  const [extractingAudio, setExtractingAudio] = useState(false);
+  const [extractStatus, setExtractStatus] = useState("");
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [clips, setClips] = useState<TimelineClip[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
@@ -638,73 +640,128 @@ export default function App() {
   };
 
   const extractAudioFromVideo = async (url: string, name: string, sourceStart = 0, sourceEnd?: number, revokeSource = false, timelineStart = playheadTimeRef.current) => {
-    const video = document.createElement("video") as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+    const video = document.createElement("video");
     video.preload = "auto";
     video.playsInline = true;
-    // Keep the media element unmuted: its audio is routed exclusively into
-    // MediaStreamDestination below, never to the speakers. Muting the element
-    // can also mute the Web Audio capture on mobile browsers.
     video.muted = false;
     video.volume = 1;
     video.src = url;
     let capturedStream: MediaStream | null = null;
     let extractionAudioContext: AudioContext | null = null;
+    let recorder: MediaRecorder | null = null;
+    setExtractingAudio(true);
+    setExtractStatus("جاري تحميل الفيديو وتجهيز الصوت…");
     try {
       await new Promise<void>((resolve, reject) => {
-        video.onloadedmetadata = () => resolve();
-        video.onerror = () => reject(new Error("Unable to load video"));
+        const onReady = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("تعذر قراءة الفيديو. جرّب ملف MP4 آخر.")); };
+        const cleanup = () => {
+          video.removeEventListener("loadedmetadata", onReady);
+          video.removeEventListener("error", onError);
+        };
+        video.addEventListener("loadedmetadata", onReady, { once: true });
+        video.addEventListener("error", onError, { once: true });
         video.load();
       });
       const sourceDuration = Math.max(0, (sourceEnd ?? video.duration) - sourceStart);
-      video.currentTime = Math.max(0, sourceStart);
-      await new Promise<void>((resolve) => {
-        if (Math.abs(video.currentTime - sourceStart) < 0.05) resolve();
-        else video.onseeked = () => resolve();
-      });
-      if (typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") {
-        throw new Error("Audio extraction is not supported in this browser");
+      if (!Number.isFinite(sourceDuration) || sourceDuration <= 0) throw new Error("مدة الفيديو غير صالحة.");
+      if (sourceStart > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const onSeeked = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("تعذر الانتقال إلى موضع الصوت.")); };
+          const cleanup = () => {
+            video.removeEventListener("seeked", onSeeked);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          video.currentTime = sourceStart;
+        });
       }
-      // Route the video's audio into a private Web Audio recording stream, not the speakers.
-      // This lets the source video play for extraction without being audible to the user.
+      if (typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") {
+        throw new Error("استخراج الصوت غير مدعوم في هذا المتصفح.");
+      }
       extractionAudioContext = new AudioContext();
       const sourceNode = extractionAudioContext.createMediaElementSource(video);
       const audioDestination = extractionAudioContext.createMediaStreamDestination();
       sourceNode.connect(audioDestination);
       capturedStream = audioDestination.stream;
       const audioTracks = capturedStream.getAudioTracks();
-      if (!audioTracks.length) throw new Error("This video has no audio track");
-      const audioStream = new MediaStream(audioTracks);
-      const supportedMimeTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
-      const mimeType = supportedMimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
-      const recorder = mimeType ? new MediaRecorder(audioStream, { mimeType }) : new MediaRecorder(audioStream);
+      if (!audioTracks.length) throw new Error("لم يتم العثور على مسار صوت داخل الفيديو.");
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      recorder = mimeType ? new MediaRecorder(new MediaStream(audioTracks), { mimeType }) : new MediaRecorder(new MediaStream(audioTracks));
       const chunks: Blob[] = [];
-      const blob = await new Promise<Blob>(async (resolve, reject) => {
-        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-        recorder.onerror = () => reject(new Error("Audio recording failed"));
-        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || "audio/webm" }));
-        const finish = () => { if (recorder.state === "recording") recorder.stop(); };
-        video.ontimeupdate = () => { if (sourceEnd !== undefined && video.currentTime >= sourceEnd - 0.04) finish(); };
-        video.onended = finish;
-        recorder.start(200);
-        try {
-          await extractionAudioContext?.resume();
-          await video.play();
-        } catch (error) { finish(); reject(error); }
+      setExtractStatus("جاري استخراج الصوت… انتظر حتى يكتمل الفيديو.");
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        let settled = false;
+        const cleanup = () => {
+          video.removeEventListener("ended", finish);
+          video.removeEventListener("timeupdate", checkEnd);
+          window.clearTimeout(timeoutId);
+        };
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          if (recorder?.state === "recording") recorder.stop();
+        };
+        const checkEnd = () => {
+          if (sourceEnd !== undefined && video.currentTime >= sourceEnd - 0.05) finish();
+        };
+        const timeoutId = window.setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            if (recorder?.state === "recording") recorder.stop();
+            reject(new Error("انتهت مهلة استخراج الصوت. جرّب فيديو أقصر أو بصيغة MP4."));
+          }
+        }, Math.min(Math.max(sourceDuration * 1000 + 12000, 20000), 15 * 60 * 1000));
+        recorder!.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+        recorder!.onerror = () => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error("حدث خطأ أثناء تسجيل الصوت المستخرج."));
+        };
+        recorder!.onstop = () => {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            resolve(new Blob(chunks, { type: recorder!.mimeType || "audio/webm" }));
+          }
+        };
+        video.addEventListener("ended", finish);
+        video.addEventListener("timeupdate", checkEnd);
+        void (async () => {
+          try {
+            await extractionAudioContext!.resume();
+            recorder!.start(250);
+            await video.play();
+          } catch (error) {
+            settled = true;
+            cleanup();
+            if (recorder!.state === "recording") recorder!.stop();
+            reject(error instanceof Error ? new Error("تعذر تشغيل الفيديو لاستخراج صوته. اضغط مرة أخرى واسمح بتشغيل الوسائط.") : new Error("تعذر بدء استخراج الصوت."));
+          }
+        })();
       });
-      if (!blob.size) throw new Error("No audio data was captured");
-      const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.webm`, { type: blob.type || "audio/webm" });
+      if (!blob.size || chunks.length === 0) throw new Error("لم يتم التقاط أي صوت من الفيديو. تأكد أن الفيديو يحتوي على صوت.");
+      const outputType = blob.type || "audio/webm";
+      const extension = outputType.includes("mp4") ? "m4a" : "webm";
+      const file = new File([blob], `${name.replace(/\\.[^.]+$/, "")}-audio.${extension}`, { type: outputType });
       await addAudioAsset(file, true, sourceDuration, timelineStart);
+      setExtractStatus("تم استخراج الصوت وإضافته إلى Audio 1.");
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "تعذر استخراج الصوت من هذا الفيديو.");
     } finally {
       capturedStream?.getTracks().forEach((track) => track.stop());
-      if (extractionAudioContext && extractionAudioContext.state !== "closed") {
-        await extractionAudioContext.close().catch(() => {});
-      }
+      if (extractionAudioContext && extractionAudioContext.state !== "closed") await extractionAudioContext.close().catch(() => {});
       video.pause();
-      video.src = "";
+      video.removeAttribute("src");
       video.load();
       if (revokeSource) URL.revokeObjectURL(url);
+      setExtractingAudio(false);
+      window.setTimeout(() => setExtractStatus(""), 3500);
     }
   };
   const extractAudioFromProjectClip = (clip: TimelineClip) => {
@@ -1013,6 +1070,7 @@ export default function App() {
           <button className="audio-import-action" onClick={() => audioFileRef.current?.click()}><span className="audio-action-icon"><Music2 size={20} /></span><span><strong>إضافة موسيقى أو صوت</strong><small>استيراد MP3 أو WAV أو M4A</small></span><Plus size={17} /></button>
           <button className="audio-import-action" onClick={() => setExtractSourceOpen((open) => !open)}><span className="audio-action-icon"><Scissors size={19} /></span><span><strong>استخراج الصوت من فيديو</strong><small>اختيار فيديو من المشروع أو الجهاز</small></span><Plus size={17} /></button>
           <button className={`audio-import-action voiceover-action ${voiceRecording ? "recording" : ""}`} onClick={voiceRecording ? stopVoiceRecording : startVoiceRecording}><span className="audio-action-icon"><AudioLines size={19} /></span><span><strong>{voiceRecording ? "إيقاف التسجيل وإضافته" : "تسجيل تعليق صوتي"}</strong><small>{voiceRecording ? "التسجيل جارٍ… اضغط للإيقاف" : "سجّل صوتك مباشرة وأضفه إلى المسار"}</small></span><span className="record-indicator">{voiceRecording ? "●" : "REC"}</span></button>
+          {extractingAudio && <p className="audio-library-empty" role="status">{extractStatus || "جاري استخراج الصوت…"}</p>}
           {extractSourceOpen && <div className="extract-source-list"><strong>اختر فيديو من المشروع</strong>{clips.filter((clip) => clip.type === "video").map((clip) => <button key={clip.id} onClick={() => extractAudioFromProjectClip(clip)}><Film size={14} /><span>{clip.name}</span></button>)}<button className="extract-upload" onClick={() => extractFileRef.current?.click()}><FolderOpen size={14} /> اختيار فيديو من الجهاز</button></div>}
           <div className="audio-library-heading"><span>PROJECT AUDIO</span><small>{audioClips.length} tracks</small></div>
           {audioClips.length ? audioClips.map((audio) => <div className="audio-library-item" key={audio.id}><AudioLines size={16} /><span title={audio.name}>{audio.name}</span><small>{formatTime(audio.duration)}</small><button aria-label="Remove audio" onClick={() => setAudioClips((items) => items.filter((item) => item.id !== audio.id))}>×</button></div>) : <p className="audio-library-empty">ملفات الصوت التي تضيفها ستظهر هنا.</p>}
