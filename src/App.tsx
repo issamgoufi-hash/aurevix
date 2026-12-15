@@ -147,6 +147,7 @@ export default function App() {
   const desiredScrubTimeRef = useRef<number | null>(null);
   const lastScrubUiUpdateRef = useRef(0);
   const scrubClipIdRef = useRef<string | null>(null);
+  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; moved: boolean } | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -586,6 +587,40 @@ export default function App() {
 
   const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "fadeIn" | "fadeOut" | "start">>) => {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
+  };
+  const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const clip = audioClips.find((item) => item.id === id);
+    if (!clip) return;
+    setSelectedAudioId(id);
+    audioDragRef.current = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      initialStart: clip.start,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
+    const drag = audioDragRef.current;
+    if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
+    event.stopPropagation();
+    const deltaX = event.clientX - drag.startX;
+    if (!drag.moved && Math.abs(deltaX) < 4) return;
+    drag.moved = true;
+    event.preventDefault();
+    updateAudioClip(id, { start: Math.max(0, drag.initialStart + deltaX / zoom) });
+  };
+  const endAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
+    const drag = audioDragRef.current;
+    if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
+    event.stopPropagation();
+    audioDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   };
   const removeAudioClip = (id: string) => {
     const removed = audioClips.find((item) => item.id === id);
@@ -1079,7 +1114,6 @@ export default function App() {
             <button onClick={() => setZoom((value) => Math.min(140, value + 10))} disabled={!clips.length} aria-label="Zoom in"><ZoomIn size={16} /></button>
           </div>
         </div>
-        {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-timeline-toolbar" onPointerDown={(event) => event.stopPropagation()}><div className="audio-tool-title"><AudioLines size={15} /><span title={selected.name}>{selected.name}</span><button className="audio-tool-close" aria-label="إغلاق أدوات الصوت" onClick={() => setSelectedAudioId(null)}>×</button></div><label className="audio-tool-slider"><span>الصوت <b>{Math.round(selected.volume * 100)}%</b></span><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })} /></label><label className="audio-tool-slider"><span>Fade in <b>{selected.fadeIn.toFixed(1)}s</b></span><input aria-label="تلاشي البداية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })} /></label><label className="audio-tool-slider"><span>Fade out <b>{selected.fadeOut.toFixed(1)}s</b></span><input aria-label="تلاشي النهاية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeOut} onChange={(event) => updateAudioClip(selected.id, { fadeOut: Number(event.target.value) })} /></label><div className="audio-timeline-actions"><button onClick={splitSelectedAudio}><Scissors size={14} /> تقسيم</button><button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}>× حذف</button></div></div>; })()}
         <div className="timeline-content">
           <div className="track-labels"><div><Film size={14} /><span>Video 1</span></div><div><AudioLines size={14} /><span>Audio 1</span></div></div>
           <div className="timeline-scroll-frame">
@@ -1095,7 +1129,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" onPointerDown={(event) => { if (event.target === event.currentTarget) setSelectedAudioId(null); }} style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} onClick={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id)} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); setSelectedAudioId(audio.id); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                   </div>)}
@@ -1105,6 +1139,7 @@ export default function App() {
             <div className="timeline-playhead"><div className="playhead-handle" /><div className="playhead-line" /></div>
           </div>
         </div>
+        {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-timeline-toolbar" onPointerDown={(event) => event.stopPropagation()}><div className="audio-tool-title"><AudioLines size={15} /><span title={selected.name}>{selected.name}</span><button className="audio-tool-close" aria-label="إغلاق أدوات الصوت" onClick={() => setSelectedAudioId(null)}>×</button></div><label className="audio-tool-slider"><span>الصوت <b>{Math.round(selected.volume * 100)}%</b></span><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })} /></label><label className="audio-tool-slider"><span>Fade in <b>{selected.fadeIn.toFixed(1)}s</b></span><input aria-label="تلاشي البداية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })} /></label><label className="audio-tool-slider"><span>Fade out <b>{selected.fadeOut.toFixed(1)}s</b></span><input aria-label="تلاشي النهاية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeOut} onChange={(event) => updateAudioClip(selected.id, { fadeOut: Number(event.target.value) })} /></label><div className="audio-timeline-actions"><button onClick={splitSelectedAudio}><Scissors size={14} /> تقسيم</button><button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}>× حذف</button></div></div>; })()}
         <div className="timeline-footer"><span>{clips.length ? "Drag the timeline beneath the playhead, then Add to insert at that position" : "Import media to begin editing"}</span><span>{formatTime(currentTime)} / {formatTime(duration)}</span></div>
       </section>
 
