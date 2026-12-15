@@ -251,29 +251,20 @@ export default function App() {
       // started and confirmed to have produced a real video frame.
       const outgoing = container.lastElementChild as HTMLElement | null;
       const incomingElement = incoming as HTMLElement;
-      incomingElement.style.position = "relative";
-      incomingElement.style.left = "auto";
-      incomingElement.style.top = "auto";
-      incomingElement.style.right = "auto";
-      incomingElement.style.bottom = "auto";
-      incomingElement.style.transform = "translateZ(0)";
-      incomingElement.style.gridArea = "1 / 1";
-      incomingElement.style.opacity = "0";
-      incomingElement.style.transition = "opacity 90ms linear";
-      incomingElement.style.zIndex = "2";
+      // Center each clip using the same flex alignment as the original preview.
+      // The full-size layer crossfades while the media keeps its natural aspect ratio.
+      const incomingLayer = document.createElement("div");
+      incomingLayer.className = "playback-media-layer";
+      incomingLayer.style.opacity = "0";
+      incomingLayer.style.transition = "opacity 90ms linear";
+      incomingLayer.style.zIndex = "2";
+      incomingLayer.appendChild(incomingElement);
       if (outgoing) {
-        outgoing.style.position = "relative";
-        outgoing.style.left = "auto";
-        outgoing.style.top = "auto";
-        outgoing.style.right = "auto";
-        outgoing.style.bottom = "auto";
-        outgoing.style.transform = "translateZ(0)";
-        outgoing.style.gridArea = "1 / 1";
         outgoing.style.opacity = "1";
         outgoing.style.transition = "opacity 90ms linear";
         outgoing.style.zIndex = "1";
       }
-      container.appendChild(incomingElement);
+      container.appendChild(incomingLayer);
 
       if (incoming instanceof HTMLVideoElement) {
         try {
@@ -294,7 +285,7 @@ export default function App() {
           });
         } catch {
           incoming.pause();
-          incomingElement.remove();
+          incomingLayer.remove();
           if (isCurrent()) {
             setPlaying(false);
             setImperativePlayback(false);
@@ -305,12 +296,12 @@ export default function App() {
 
       if (!isCurrent() || transitionIndexRef.current !== index) {
         if (incoming instanceof HTMLVideoElement) incoming.pause();
-        incomingElement.remove();
+        incomingLayer.remove();
         return false;
       }
 
       // Reveal the new frame first; only then stop and remove the previous clip.
-      incomingElement.style.opacity = "1";
+      incomingLayer.style.opacity = "1";
       if (outgoing) {
         outgoing.style.opacity = "0";
         window.setTimeout(() => {
