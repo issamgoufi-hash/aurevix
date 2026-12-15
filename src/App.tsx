@@ -595,9 +595,15 @@ export default function App() {
   const updateAudioClip = (id: string, patch: Partial<Pick<AudioClip, "volume" | "muted" | "fadeIn" | "fadeOut" | "start" | "sourceStart" | "duration" | "waveform" | "speed" | "effect" | "enhance" | "noiseReduction">>) => {
     setAudioClips((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
-  const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, mode: "move" | "trim-start" | "trim-end" = "move") => {
+  const startAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string, requestedMode: "move" | "trim-start" | "trim-end" = "move") => {
     event.stopPropagation();
     event.preventDefault();
+    // Detect trim handles from the actual touch target at the clip container.
+    // This avoids mobile bubbling quirks that previously treated edge drags as clip moves.
+    const target = event.target as HTMLElement;
+    const mode = target.closest(".audio-trim-start") ? "trim-start"
+      : target.closest(".audio-trim-end") ? "trim-end"
+      : requestedMode;
     const clip = audioClips.find((item) => item.id === id);
     if (!clip) return;
     stopPlayback();
@@ -1205,8 +1211,8 @@ export default function App() {
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
-                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-start")}><span /></div>
-                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end" onPointerDown={(event) => startAudioDrag(event, audio.id, "trim-end")}><span /></div>
+                      <div className="audio-trim-handle audio-trim-start" role="slider" aria-label="Trim audio start"><span /></div>
+                      <div className="audio-trim-handle audio-trim-end" role="slider" aria-label="Trim audio end"><span /></div>
                     </>}
                   </div>)}
                 </div>
