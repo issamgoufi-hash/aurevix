@@ -75,6 +75,9 @@ export default function App() {
   const [zoom, setZoom] = useState(52);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewFrameRef = useRef<HTMLDivElement>(null);
+  const previewStageRef = useRef<HTMLDivElement>(null);
+  const [scrubHoldFrame, setScrubHoldFrame] = useState<string | null>(null);
+  const scrubHoldFrameRef = useRef<string | null>(null);
   const playbackTokenRef = useRef(0);
   const transitionIndexRef = useRef(-1);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -474,6 +477,54 @@ export default function App() {
     setCurrentTime(next);
     syncTimelineToTime(next);
   };
+  const holdCurrentScrubFrame = () => {
+    if (scrubHoldFrameRef.current) return;
+    const stage = previewStageRef.current;
+    if (!stage) return;
+    const media = stage.querySelector("video, img") as HTMLVideoElement | HTMLImageElement | null;
+    if (!media) return;
+    const width = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
+    const height = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
+    if (!width || !height || (media instanceof HTMLVideoElement && media.readyState < 2)) return;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(media, 0, 0, width, height);
+      const frame = canvas.toDataURL("image/jpeg", 0.88);
+      scrubHoldFrameRef.current = frame;
+      setScrubHoldFrame(frame);
+    } catch {
+      // Keep the current native preview visible if the browser cannot snapshot it.
+    }
+  };
+
+  const clearScrubHoldFrame = () => {
+    scrubHoldFrameRef.current = null;
+    setScrubHoldFrame(null);
+  };
+
+  const handleScrubSeeked = (video: HTMLVideoElement) => {
+    const requested = desiredScrubTimeRef.current;
+    if (requested !== null) {
+      const requestedClip = positionedClips.find((item, index) =>
+        requested >= item.start && (requested < item.end || (index === positionedClips.length - 1 && requested <= item.end))
+      );
+      if (requestedClip?.type === "video" && requestedClip.id === video.dataset.clipId) {
+        const target = Math.min(requestedClip.sourceEnd - 0.03, Math.max(requestedClip.sourceStart, requestedClip.sourceStart + requested - requestedClip.start));
+        if (Math.abs(video.currentTime - target) <= 0.09) clearScrubHoldFrame();
+        else {
+          applyLatestScrubSeek();
+          return;
+        }
+      }
+    } else {
+      clearScrubHoldFrame();
+    }
+  };
+
   const applyLatestScrubSeek = () => {
     const requested = desiredScrubTimeRef.current;
     const video = videoRef.current;
@@ -537,6 +588,8 @@ export default function App() {
         // without waiting for the UI throttle.
         const now = performance.now();
         if ((clip?.id ?? null) !== scrubClipIdRef.current) {
+          // Preserve the last decoded frame while React mounts/seeks the next clip.
+          holdCurrentScrubFrame();
           scrubClipIdRef.current = clip?.id ?? null;
           lastScrubUiUpdateRef.current = now;
           setCurrentTime(time);
@@ -654,18 +707,29 @@ export default function App() {
           </div>
           <div className="preview-panel">
             <div className="preview-heading"><span>PREVIEW</span><button className="small-icon-button" aria-label="Preview options"><Maximize2 size={16} /></button></div>
-            <div className="preview-stage">
+            <div ref={previewStageRef} className="preview-stage">
               {imperativePlayback
                 ? <div ref={previewFrameRef} className="playback-preview-frame" />
                 : activeClip ? activeClip.type === "image"
-                  ? <img className="preview-image" src={activeClip.url} alt={activeClip.name} />
+                  ? <img className="preview-image" src={activeClip.url} alt={activeClip.name} onLoad={clearScrubHoldFrame} />
                   : <video key={activeClip.id} ref={videoRef} data-clip-id={activeClip.id} src={activeClip.url} playsInline preload="auto" muted={muted} onLoadedMetadata={(event) => {
                       const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                       event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
-                    }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => {
+                    }} onTimeUpdate={handleVideoTimeUpdate} onSeeking={() => {
+                      if (draggingRef.current) holdCurrentScrubFrame();
+                    }} onLoadedData={(event) => {
+                      const requested = desiredScrubTimeRef.current;
+                      const clip = activeClip;
+                      if (clip && requested !== null) {
+                        const target = clip.sourceStart + Math.max(0, requested - clip.start);
+                        if (Math.abs(event.currentTarget.currentTime - target) <= 0.09) clearScrubHoldFrame();
+                      }
+                    }} onSeeked={(event) => {
                       if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek();
+                      handleScrubSeeked(event.currentTarget);
                     }} />
                   : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
+              {!imperativePlayback && scrubHoldFrame && <img className="scrub-hold-frame" src={scrubHoldFrame} alt="" />}
             </div>
             <div className="playback-controls">
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
