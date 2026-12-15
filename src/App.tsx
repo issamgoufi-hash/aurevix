@@ -151,7 +151,7 @@ export default function App() {
   const desiredScrubTimeRef = useRef<number | null>(null);
   const lastScrubUiUpdateRef = useRef(0);
   const scrubClipIdRef = useRef<string | null>(null);
-  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialEnd: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "move" | "trim-start" | "trim-end"; moved: boolean } | null>(null);
+  const audioDragRef = useRef<{ id: string; pointerId: number; startX: number; initialStart: number; initialEnd: number; initialSourceStart: number; initialDuration: number; initialWaveform: number[]; mode: "pending-move" | "move" | "trim-start" | "trim-end"; moved: boolean; longPressTimer: number | null } | null>(null);
 
   const positionedClips = useMemo(() => {
     let cursor = 0;
@@ -202,8 +202,10 @@ export default function App() {
     if (viewport) viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
   };
   useEffect(() => {
+    // A play/pause state change must never pull a manually scrolled timeline
+    // back to the playhead. Only an actual playhead/scale change may sync it.
     if (!draggingRef.current && !playing) syncTimelineToTime(currentTime);
-  }, [currentTime, duration, viewportWidth, zoom, playing]);
+  }, [currentTime, duration, viewportWidth, zoom]);
 
   // Playback uses a prepared media element and only swaps it into the preview
   // after the incoming clip can play and its requested frame has been sought.
@@ -601,18 +603,35 @@ export default function App() {
     setSelectedAudioId(id);
     setAudioToolOpen(null);
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
-    audioDragRef.current = {
+    const drag = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
       initialEnd: clip.start + clip.duration, initialSourceStart: clip.sourceStart, initialDuration: clip.duration,
-      initialWaveform: clip.waveform, mode, moved: false,
+      initialWaveform: clip.waveform, mode: mode === "move" ? "pending-move" as const : mode,
+      moved: false, longPressTimer: null as number | null,
     };
+    audioDragRef.current = drag;
     captureTarget.setPointerCapture(event.pointerId);
+    // Match CapCut mobile: tapping selects; holding the body arms repositioning.
+    if (mode === "move") {
+      drag.longPressTimer = window.setTimeout(() => {
+        if (audioDragRef.current === drag) drag.mode = "move";
+      }, 320);
+    }
   };
   const moveAudioDrag = (event: PointerEvent<HTMLDivElement>, id: string) => {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
     const deltaX = event.clientX - drag.startX;
+    if (drag.mode === "pending-move") {
+      // A short tap only selects the clip. A quick swipe is not a move.
+      if (Math.abs(deltaX) > 8) {
+        if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
+        drag.longPressTimer = null;
+        drag.moved = true;
+      }
+      return;
+    }
     if (!drag.moved && Math.abs(deltaX) < 2) return;
     drag.moved = true;
     event.preventDefault();
@@ -657,6 +676,7 @@ export default function App() {
     const drag = audioDragRef.current;
     if (!drag || drag.id !== id || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
+    if (drag.longPressTimer !== null) window.clearTimeout(drag.longPressTimer);
     audioDragRef.current = null;
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     if (captureTarget.hasPointerCapture(event.pointerId)) captureTarget.releasePointerCapture(event.pointerId);
@@ -1177,7 +1197,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedAudioId(null); setAudioToolOpen(null); } }} style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen("trim"); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) { if (audioDragRef.current.longPressTimer !== null) window.clearTimeout(audioDragRef.current.longPressTimer); audioDragRef.current = null; } }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen("trim"); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
