@@ -103,6 +103,9 @@ export default function App() {
   const activeClip = positionedClips.find((clip, index) =>
     currentTime >= clip.start && (currentTime < clip.end || (index === positionedClips.length - 1 && currentTime <= clip.end))
   ) ?? null;
+  const activeClipIndex = activeClip ? positionedClips.findIndex((clip) => clip.id === activeClip.id) : -1;
+  const nextClip = activeClipIndex >= 0 ? positionedClips[activeClipIndex + 1] ?? null : null;
+  const transitionClipRef = useRef<string | null>(null);
   const centerOffset = viewportWidth / 2;
   const timelineContentWidth = Math.max(1, duration * zoom);
   const timelineInnerWidth = timelineContentWidth + viewportWidth;
@@ -151,6 +154,21 @@ export default function App() {
         ? activeClip.start + video.currentTime - activeClip.sourceStart
         : playheadTimeRef.current;
       const viewport = timelineViewportRef.current;
+      // Switch just before the outgoing clip reaches its final frame. The next
+      // source is preloaded below, avoiding a timeupdate-driven black interval.
+      if (activeClip?.type === "video" && video && time >= activeClip.end - 0.10 && transitionClipRef.current !== activeClip.id) {
+        transitionClipRef.current = activeClip.id;
+        if (nextClip) {
+          playheadTimeRef.current = nextClip.start;
+          setCurrentTime(nextClip.start);
+        } else {
+          playheadTimeRef.current = duration;
+          setCurrentTime(duration);
+          setPlaying(false);
+          video.pause();
+        }
+      }
+      const viewport = timelineViewportRef.current;
       if (viewport && !draggingRef.current && Number.isFinite(time)) {
         viewport.scrollLeft = Math.max(0, Math.min(duration, time)) * zoom;
       }
@@ -166,10 +184,11 @@ export default function App() {
       if (playbackFrameRef.current !== null) cancelAnimationFrame(playbackFrameRef.current);
       playbackFrameRef.current = null;
     };
-  }, [playing, activeClip?.id, activeClip?.type, activeClip?.start, activeClip?.sourceStart, duration, zoom]);
+  }, [playing, activeClip?.id, activeClip?.type, activeClip?.start, activeClip?.end, activeClip?.sourceStart, nextClip?.id, nextClip?.start, duration, zoom]);
 
   // Keep the preview source aligned with the clip under the playhead.
   useEffect(() => {
+    transitionClipRef.current = null;
     const video = videoRef.current;
     if (!activeClip || activeClip.type !== "video" || !video || draggingRef.current) return;
     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
@@ -340,7 +359,7 @@ export default function App() {
     if (!video) return;
     const sourceTime = video.currentTime;
     const global = activeClip.start + (sourceTime - activeClip.sourceStart);
-    if (sourceTime >= activeClip.sourceEnd - 0.035) {
+    if (sourceTime >= activeClip.sourceEnd - 0.10) {
       const nextClip = positionedClips.find((clip) => clip.start >= activeClip.end - 0.0001);
       if (nextClip) setCurrentTime(nextClip.start);
       else { setCurrentTime(duration); setPlaying(false); video.pause(); }
@@ -425,8 +444,12 @@ export default function App() {
                     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                     event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
-                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => { if (draggingRef.current) applyLatestScrubSeek(); }} onPlay={() => setPlaying(true)} />
+                  }} onTimeUpdate={handleVideoTimeUpdate} onSeeked={() => { if (desiredScrubTimeRef.current !== null) applyLatestScrubSeek(); }} onPlay={() => setPlaying(true)} />
                 : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
+              {nextClip?.type === "video" && <video className="next-clip-preload" src={nextClip.url} preload="auto" muted playsInline aria-hidden="true" onLoadedMetadata={(event) => {
+                const preloadVideo = event.currentTarget;
+                try { preloadVideo.currentTime = nextClip.sourceStart; } catch { /* wait for media metadata */ }
+              }} />}
             </div>
             <div className="playback-controls">
               <span className="time-readout">{formatTime(currentTime)} <i>/</i> {formatTime(duration)}</span>
