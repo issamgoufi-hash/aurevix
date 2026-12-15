@@ -252,13 +252,21 @@ export default function App() {
       const outgoing = container.lastElementChild as HTMLElement | null;
       const incomingElement = incoming as HTMLElement;
       incomingElement.style.position = "absolute";
-      incomingElement.style.inset = "0";
+      incomingElement.style.left = "50%";
+      incomingElement.style.top = "50%";
+      incomingElement.style.right = "auto";
+      incomingElement.style.bottom = "auto";
+      incomingElement.style.transform = "translate(-50%, -50%) translateZ(0)";
       incomingElement.style.opacity = "0";
       incomingElement.style.transition = "opacity 90ms linear";
       incomingElement.style.zIndex = "2";
       if (outgoing) {
         outgoing.style.position = "absolute";
-        outgoing.style.inset = "0";
+        outgoing.style.left = "50%";
+        outgoing.style.top = "50%";
+        outgoing.style.right = "auto";
+        outgoing.style.bottom = "auto";
+        outgoing.style.transform = "translate(-50%, -50%) translateZ(0)";
         outgoing.style.opacity = "1";
         outgoing.style.transition = "opacity 90ms linear";
         outgoing.style.zIndex = "1";
