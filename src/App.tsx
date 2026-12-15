@@ -348,7 +348,7 @@ export default function App() {
                     const target = activeClip.sourceStart + Math.max(0, currentTime - activeClip.start);
                     event.currentTarget.currentTime = Math.min(target, Math.max(activeClip.sourceStart, activeClip.sourceEnd - 0.03));
                     if (playing) void event.currentTarget.play().catch(() => setPlaying(false));
-                  }} onTimeUpdate={handleVideoTimeUpdate} onPlay={() => setPlaying(true)} onPause={() => { if (!draggingRef.current) setPlaying(false); }} />
+                  }} onTimeUpdate={handleVideoTimeUpdate} onPlay={() => setPlaying(true)} />
                 : <div className="empty-preview"><div className="empty-preview-icon"><Film size={28} /></div><strong>Your story starts here</strong><p>Import videos and images to build your timeline</p><button className="primary-import" onClick={() => fileRef.current?.click()}><Plus size={16} /> Import media</button></div>}
             </div>
             <div className="playback-controls">
