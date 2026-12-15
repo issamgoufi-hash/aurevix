@@ -102,7 +102,7 @@ export default function App() {
   const [audioClips, setAudioClips] = useState<AudioClip[]>([]);
   const [audioPanelOpen, setAudioPanelOpen] = useState(false);
   const [selectedAudioId, setSelectedAudioId] = useState<string | null>(null);
-  const [audioToolOpen, setAudioToolOpen] = useState<"volume" | "fade" | null>(null);
+  const [audioToolOpen, setAudioToolOpen] = useState<"trim" | "volume" | "fade" | null>("trim");
   const [extractSourceOpen, setExtractSourceOpen] = useState(false);
   const [extractingAudio, setExtractingAudio] = useState(false);
   const [extractStatus, setExtractStatus] = useState("");
@@ -596,7 +596,7 @@ export default function App() {
     if (!clip) return;
     stopPlayback();
     setSelectedAudioId(id);
-    setAudioToolOpen(null);
+    setAudioToolOpen("trim");
     const captureTarget = event.currentTarget.closest<HTMLDivElement>(".timeline-audio-clip") ?? event.currentTarget;
     audioDragRef.current = {
       id, pointerId: event.pointerId, startX: event.clientX, initialStart: clip.start,
@@ -681,7 +681,7 @@ export default function App() {
       { ...item, duration: splitAt, waveform: item.waveform.slice(0, leftWaveCount), fadeOut: 0 }, right
     ] : [item]));
     setSelectedAudioId(rightId);
-    setAudioToolOpen(null);
+    setAudioToolOpen("trim");
   };
 
   const addAudioAsset = async (file: File, extracted = false, durationFallback = 0, startAt = playheadTimeRef.current) => {
@@ -1160,7 +1160,7 @@ export default function App() {
                   </div>) : <div className="empty-track">Add media to begin editing</div>}
                 </div>
                 <div className="timeline-track audio-track" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedAudioId(null); setAudioToolOpen(null); } }} style={{ width: `${timelineContentWidth}px` }}>
-                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen(null); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
+                  {audioClips.map((audio) => <div className={`audio-clip timeline-audio-clip imported-audio-clip ${selectedAudioId === audio.id ? "selected-audio-clip" : ""}`} key={audio.id} onPointerDown={(event) => startAudioDrag(event, audio.id, "move")} onPointerMove={(event) => moveAudioDrag(event, audio.id)} onPointerUp={(event) => endAudioDrag(event, audio.id)} onPointerCancel={(event) => endAudioDrag(event, audio.id)} onLostPointerCapture={() => { if (audioDragRef.current?.id === audio.id) audioDragRef.current = null; }} onClick={(event) => { event.stopPropagation(); stopPlayback(); setSelectedAudioId(audio.id); setAudioToolOpen("trim"); }} style={{ left: `${audio.start * zoom}px`, width: `${Math.max(audio.duration * zoom, 8)}px` }} title={audio.name}>
                     <span className="audio-waveform" aria-hidden="true">{audio.waveform.map((level, index) => <i key={index} style={{ height: `${Math.max(12, level * 100)}%` }} />)}</span>
                     <span className="audio-clip-name">{audio.name}</span>
                     {selectedAudioId === audio.id && <>
@@ -1176,12 +1176,14 @@ export default function App() {
         </div>
         {audioClips.find((audio) => audio.id === selectedAudioId) && (() => { const selected = audioClips.find((audio) => audio.id === selectedAudioId)!; return <div className="audio-edit-dock" onPointerDown={(event) => event.stopPropagation()}>
           <div className="audio-edit-tools" role="toolbar" aria-label="أدوات مقطع الصوت">
-            <button className={audioToolOpen === "volume" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "volume" ? null : "volume")}><Volume2 size={17}/><span>الصوت</span></button>
-            <button className={audioToolOpen === "fade" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "fade" ? null : "fade")}><AudioLines size={17}/><span>التلاشي</span></button>
+            <button className={audioToolOpen === "trim" ? "active" : ""} onClick={() => setAudioToolOpen("trim")}><Crop size={17}/><span>قص الحواف</span></button>
+            <button className={audioToolOpen === "volume" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "volume" ? "trim" : "volume")}><Volume2 size={17}/><span>الصوت</span></button>
+            <button className={audioToolOpen === "fade" ? "active" : ""} onClick={() => setAudioToolOpen((open) => open === "fade" ? "trim" : "fade")}><AudioLines size={17}/><span>التلاشي</span></button>
             <button onClick={splitSelectedAudio}><Scissors size={17}/><span>تقسيم</span></button>
             <button className="audio-delete-button" onClick={() => removeAudioClip(selected.id)}><span className="audio-delete-symbol">×</span><span>حذف</span></button>
             <button className="audio-tool-close" aria-label="إغلاق أدوات الصوت" onClick={() => { setSelectedAudioId(null); setAudioToolOpen(null); }}>×</button>
           </div>
+          {audioToolOpen === "trim" && <div className="audio-tool-adjust audio-trim-hint"><span>اسحب المقبض الأيسر لقص البداية، والأيمن لقص النهاية. يمكنك سحب الحافة للخارج لاستعادة الجزء المقصوص.</span><div><b>المدة: {formatTime(selected.duration)}</b><b>البداية: {formatTime(selected.sourceStart)}</b></div></div>}
           {audioToolOpen === "volume" && <div className="audio-tool-adjust"><label><span>مستوى الصوت <b>{Math.round(selected.volume * 100)}%</b></span><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={selected.volume} onChange={(event) => updateAudioClip(selected.id, { volume: Number(event.target.value) })}/></label></div>}
           {audioToolOpen === "fade" && <div className="audio-tool-adjust audio-fade-adjust">
             <label><span>تلاشي البداية <b>{selected.fadeIn.toFixed(1)}ث</b></span><input aria-label="تلاشي البداية" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={selected.fadeIn} onChange={(event) => updateAudioClip(selected.id, { fadeIn: Number(event.target.value) })}/></label>
