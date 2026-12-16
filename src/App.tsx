@@ -269,7 +269,7 @@ export default function App() {
       @media (max-width: 600px) {
         html, body, #root { min-height: 100%; height: auto; overflow-x: hidden; overflow-y: auto; }
         main[dir="rtl"] { min-height: 100svh !important; height: auto !important; padding: 8px 10px 88px !important; overflow: visible !important; }
-        main[dir="rtl"] > div { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 7px; }
+        main[dir="rtl"] > div { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 5px; padding-bottom: 68px; }
         main[dir="rtl"] header { flex: 0 0 42px; margin: 0 0 2px !important; }
         main[dir="rtl"] header > div:first-child > div:first-child { width: 34px !important; height: 34px !important; }
         main[dir="rtl"] header > div:first-child > div:last-child > div:first-child { font-size: 17px !important; }
@@ -281,16 +281,16 @@ export default function App() {
         main[dir="rtl"] > div > section:nth-of-type(2) > div:first-child,
         main[dir="rtl"] > div > section:nth-of-type(3) > div:first-child { margin-bottom: 7px !important; font-size: 12px !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) label { min-height: 44px !important; font-size: 11px !important; }
-        main[dir="rtl"] video { height: 34svh !important; max-height: 34svh !important; min-height: 210px !important; width: 100% !important; object-fit: contain !important; }
+        main[dir="rtl"] video { height: 20svh !important; max-height: 20svh !important; min-height: 118px !important; width: 100% !important; object-fit: contain !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) > div[style*="margin-top: 15px"] { margin-top: 7px !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) button { padding: 6px 9px !important; font-size: 10px !important; }
-        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) { grid-template-columns: repeat(4,minmax(0,1fr)) !important; gap: 5px !important; }
-        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button { padding: 7px 5px !important; text-align: center !important; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) { display: flex !important; flex-wrap: nowrap !important; gap: 5px !important; overflow-x: auto !important; overflow-y: hidden !important; padding: 2px 0 7px !important; scrollbar-width: thin; }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button { flex: 0 0 72px !important; min-width: 72px !important; min-height: 34px !important; padding: 6px 3px !important; text-align: center !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:first-child { justify-content: center !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:last-child { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(3) label { margin-top: 8px !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
-        main[dir="rtl"] > div > button { flex: 0 0 46px; padding: 9px !important; font-size: 13px !important; position: sticky; bottom: 8px; z-index: 20; box-shadow: 0 4px 22px rgba(0,0,0,.55); }
+        main[dir="rtl"] > div > button { position: fixed !important; left: 12px !important; right: 12px !important; bottom: 10px !important; width: calc(100% - 24px) !important; height: 46px !important; min-height: 46px !important; padding: 8px !important; font-size: 13px !important; z-index: 1000 !important; box-shadow: 0 4px 22px rgba(0,0,0,.7); }
         main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 0 0 5px !important; padding: 9px !important; font-size: 11px !important; }
         main[dir="rtl"] [role="status"] strong { font-size: 22px !important; }
         main[dir="rtl"] > div > button { order: 4; }
@@ -300,7 +300,7 @@ export default function App() {
       }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
-        main[dir="rtl"] video { height: 29svh !important; max-height: 29svh !important; min-height: 190px !important; }
+        main[dir="rtl"] video { height: 18svh !important; max-height: 18svh !important; min-height: 105px !important; }
         main[dir="rtl"] > div { gap: 5px; }
         main[dir="rtl"] { padding-bottom: 88px !important; }
       }
