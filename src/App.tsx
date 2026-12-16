@@ -143,11 +143,30 @@ export default function App() {
         rafRef.current = requestAnimationFrame(draw);
       };
       video.pause();
-      video.currentTime = 0;
-      await new Promise<void>((resolve) => {
+      await new Promise<void>((resolve, reject) => {
         if (video.readyState >= 2) resolve();
-        else video.onloadeddata = () => resolve();
+        else {
+          const onReady = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("تعذر تحميل الفيديو للتصدير.")); };
+          const cleanup = () => {
+            video.removeEventListener("loadeddata", onReady);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("loadeddata", onReady, { once: true });
+          video.addEventListener("error", onError, { once: true });
+        }
       });
+      if (video.currentTime !== 0) {
+        await new Promise<void>((resolve) => {
+          const onSeeked = () => { video.removeEventListener("seeked", onSeeked); resolve(); };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.currentTime = 0;
+          if (video.currentTime === 0 && video.readyState >= 2) {
+            video.removeEventListener("seeked", onSeeked);
+            resolve();
+          }
+        });
+      }
       setStatus("جارٍ تطبيق التأثيرات وتسجيل الفيديو…");
       const totalDuration = Number.isFinite(video.duration) ? Math.ceil(video.duration) : 0;
       if (totalDuration > 0) {
@@ -175,7 +194,24 @@ export default function App() {
         video.onended = () => resolve();
         video.onerror = () => resolve();
       });
-      await video.play();
+      try {
+        await video.play();
+      } catch {
+        throw new Error("لم يبدأ تشغيل الفيديو داخل المتصفح. أعد تشغيل المعاينة مرة واحدة ثم اضغط إنشاء الفيديو.");
+      }
+      if (video.paused) {
+        await new Promise<void>((resolve, reject) => {
+          const onPlaying = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("تعذر بدء تشغيل الفيديو.")); };
+          const cleanup = () => {
+            video.removeEventListener("playing", onPlaying);
+            video.removeEventListener("error", onError);
+          };
+          video.addEventListener("playing", onPlaying, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          window.setTimeout(() => { cleanup(); reject(new Error("الفيديو لم يبدأ؛ تحقق من إمكانية تشغيله في المعاينة.")); }, 5000);
+        });
+      }
       updatePlaybackProgress();
       countdownTimer = window.setInterval(updatePlaybackProgress, 200);
       draw();
