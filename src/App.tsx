@@ -347,6 +347,35 @@ export default function App() {
         main[dir="rtl"] input[type="range"] { height: 24px; margin: 0; }
         main[dir="rtl"] section { scroll-margin-bottom: 100px; }
       }
+      @media (max-width: 600px) {
+        /* Mobile editor: prioritize the preview and stack compact look buttons. */
+        main[dir="rtl"] > div > section:nth-of-type(2) { padding: 10px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) video {
+          height: 52svh !important; min-height: 300px !important;
+          max-height: 560px !important; object-fit: contain !important;
+          background: #030407 !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(2) label {
+          min-height: 42px !important; padding: 8px !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div[style*="grid-template-columns"] {
+          display: grid !important; grid-template-columns: minmax(0, 1fr) !important;
+          gap: 5px !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div[style*="grid-template-columns"] button {
+          min-height: 34px !important; height: 34px !important;
+          padding: 5px 10px !important; display: flex !important;
+          align-items: center !important; justify-content: space-between !important;
+          font-size: 11px !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div[style*="grid-template-columns"] button > div:first-child {
+          margin: 0 !important; width: 100% !important; font-size: 11px !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(3) > div[style*="grid-template-columns"] button > div:last-child {
+          display: none !important;
+        }
+        main[dir="rtl"] > div > section:nth-of-type(3) button { min-height: 34px !important; }
+      }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(2) video { height: 25svh !important; max-height: 25svh !important; min-height: 150px !important; }
