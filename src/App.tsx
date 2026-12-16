@@ -60,9 +60,9 @@ export default function App() {
   };
 
   const exportVideo = async () => {
-    const video = videoRef.current;
+    const previewVideo = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !file) return;
+    if (!previewVideo || !canvas || !file || !url) return;
     const CanvasRecorder = window.MediaRecorder;
     if (!CanvasRecorder || !canvas.captureStream) {
       setStatus("متصفحك لا يدعم تصدير الفيديو بهذه الطريقة. جرّب Chrome محدّثًا.");
@@ -75,6 +75,8 @@ export default function App() {
     setStatus("جارٍ تجهيز الفيديو…");
     setExportUrl("");
     let countdownTimer: number | undefined;
+    let renderVideo: HTMLVideoElement | null = null;
+    let renderStream: MediaStream | null = null;
     try {
       const width = 1080;
       const height = 1920;
@@ -84,10 +86,27 @@ export default function App() {
       if (!ctx) throw new Error("تعذر بدء معالجة الفيديو.");
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
+      renderVideo = document.createElement("video");
+      renderVideo.src = url;
+      renderVideo.preload = "auto";
+      renderVideo.playsInline = true;
+      renderVideo.muted = false;
+      renderVideo.setAttribute("webkit-playsinline", "true");
+      Object.assign(renderVideo.style, { position: "fixed", width: "2px", height: "2px", opacity: "0.01", left: "-10px", bottom: "0", pointerEvents: "none" });
+      document.body.appendChild(renderVideo);
+      await new Promise<void>((resolve, reject) => {
+        if (renderVideo!.readyState >= 2 && renderVideo!.videoWidth > 0) { resolve(); return; }
+        const onReady = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("تعذر تجهيز نسخة الفيديو للمعالجة.")); };
+        const cleanup = () => { renderVideo?.removeEventListener("loadeddata", onReady); renderVideo?.removeEventListener("error", onError); };
+        renderVideo!.addEventListener("loadeddata", onReady, { once: true });
+        renderVideo!.addEventListener("error", onError, { once: true });
+        renderVideo!.load();
+      });
       const canvasStream = canvas.captureStream(30);
-      const mediaVideo = video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
-      const sourceStream = mediaVideo.captureStream?.() ?? mediaVideo.mozCaptureStream?.();
-      sourceStream?.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+      const mediaVideo = renderVideo as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream };
+      renderStream = mediaVideo.captureStream?.() ?? mediaVideo.mozCaptureStream?.() ?? null;
+      renderStream?.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
       const mime = CanvasRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
         ? "video/webm;codecs=vp9,opus"
         : CanvasRecorder.isTypeSupported("video/webm;codecs=vp8,opus") ? "video/webm;codecs=vp8,opus" : "video/webm";
@@ -99,16 +118,16 @@ export default function App() {
         recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
       });
       const draw = () => {
-        if (video.paused || video.ended) return;
-        const sourceW = video.videoWidth || 1;
-        const sourceH = video.videoHeight || 1;
+        if (!renderVideo || renderVideo.paused || renderVideo.ended) return;
+        const sourceW = renderVideo.videoWidth || 1;
+        const sourceH = renderVideo.videoHeight || 1;
         const scale = Math.max(width / sourceW, height / sourceH);
         const cropW = width / scale;
         const cropH = height / scale;
         const sx = (sourceW - cropW) / 2;
         const sy = (sourceH - cropH) / 2;
         ctx.filter = currentLook.filter;
-        ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, width, height);
+        ctx.drawImage(renderVideo, sx, sy, cropW, cropH, 0, 0, width, height);
         ctx.filter = "none";
         if (["cinematic", "vintage", "luxury", "film", "sunset"].includes(look)) {
           ctx.save();
@@ -156,44 +175,44 @@ export default function App() {
           ctx.font = "bold 58px Arial";
           ctx.fillText(title.trim().slice(0, 48), width / 2, height - 170, 940);
         }
-        const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+        const duration = Number.isFinite(renderVideo!.duration) && renderVideo!.duration > 0 ? renderVideo!.duration : 0;
         if (duration) {
-          const percent = Math.min(99, Math.floor((video.currentTime / duration) * 100));
+          const percent = Math.min(99, Math.floor((renderVideo!.currentTime / duration) * 100));
           setProgress(percent);
-          const secondsLeft = Math.max(0, Math.ceil(duration - video.currentTime));
+          const secondsLeft = Math.max(0, Math.ceil(duration - renderVideo!.currentTime));
           const mins = Math.floor(secondsLeft / 60);
           const secs = secondsLeft % 60;
           setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
         }
         rafRef.current = requestAnimationFrame(draw);
       };
-      video.pause();
+      renderVideo!.pause();
       await new Promise<void>((resolve, reject) => {
-        if (video.readyState >= 2) resolve();
+        if (renderVideo!.readyState >= 2) resolve();
         else {
           const onReady = () => { cleanup(); resolve(); };
           const onError = () => { cleanup(); reject(new Error("تعذر تحميل الفيديو للتصدير.")); };
           const cleanup = () => {
-            video.removeEventListener("loadeddata", onReady);
-            video.removeEventListener("error", onError);
+            renderVideo!.removeEventListener("loadeddata", onReady);
+            renderVideo!.removeEventListener("error", onError);
           };
-          video.addEventListener("loadeddata", onReady, { once: true });
-          video.addEventListener("error", onError, { once: true });
+          renderVideo!.addEventListener("loadeddata", onReady, { once: true });
+          renderVideo!.addEventListener("error", onError, { once: true });
         }
       });
-      if (video.currentTime !== 0) {
+      if (renderVideo!.currentTime !== 0) {
         await new Promise<void>((resolve) => {
-          const onSeeked = () => { video.removeEventListener("seeked", onSeeked); resolve(); };
-          video.addEventListener("seeked", onSeeked, { once: true });
-          video.currentTime = 0;
-          if (video.currentTime === 0 && video.readyState >= 2) {
-            video.removeEventListener("seeked", onSeeked);
+          const onSeeked = () => { renderVideo!.removeEventListener("seeked", onSeeked); resolve(); };
+          renderVideo!.addEventListener("seeked", onSeeked, { once: true });
+          renderVideo!.currentTime = 0;
+          if (renderVideo!.currentTime === 0 && renderVideo!.readyState >= 2) {
+            renderVideo!.removeEventListener("seeked", onSeeked);
             resolve();
           }
         });
       }
       setStatus("جارٍ تطبيق التأثيرات وتسجيل الفيديو…");
-      const totalDuration = Number.isFinite(video.duration) ? Math.ceil(video.duration) : 0;
+      const totalDuration = Number.isFinite(renderVideo!.duration) ? Math.ceil(renderVideo!.duration) : 0;
       if (totalDuration > 0) {
         const mins = Math.floor(totalDuration / 60);
         const secs = totalDuration % 60;
@@ -201,10 +220,10 @@ export default function App() {
       } else {
         setRemaining("جارٍ حساب الوقت…");
       }
-      const countdownDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      const countdownDuration = Number.isFinite(renderVideo!.duration) && renderVideo!.duration > 0 ? renderVideo!.duration : 0;
       if (!countdownDuration) throw new Error("تعذر قراءة مدة الفيديو. أعد تحميل الفيديو ثم حاول مجددًا.");
       const updatePlaybackProgress = () => {
-        const currentTime = Math.max(0, Math.min(countdownDuration, video.currentTime || 0));
+        const currentTime = Math.max(0, Math.min(countdownDuration, renderVideo!.currentTime || 0));
         const left = Math.max(0, Math.ceil(countdownDuration - currentTime));
         const percent = Math.min(99, Math.floor((currentTime / countdownDuration) * 100));
         const mins = Math.floor(left / 60);
@@ -212,28 +231,28 @@ export default function App() {
         setProgress(percent);
         setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
       };
-      video.ontimeupdate = updatePlaybackProgress;
-      video.onseeked = updatePlaybackProgress;
+      renderVideo!.ontimeupdate = updatePlaybackProgress;
+      renderVideo!.onseeked = updatePlaybackProgress;
       recorder.start(250);
       const playbackEnded = new Promise<void>((resolve) => {
-        video.onended = () => resolve();
-        video.onerror = () => resolve();
+        renderVideo!.onended = () => resolve();
+        renderVideo!.onerror = () => resolve();
       });
       try {
-        await video.play();
+        await renderVideo!.play();
       } catch {
         throw new Error("لم يبدأ تشغيل الفيديو داخل المتصفح. أعد تشغيل المعاينة مرة واحدة ثم اضغط إنشاء الفيديو.");
       }
-      if (video.paused) {
+      if (renderVideo!.paused) {
         await new Promise<void>((resolve, reject) => {
           const onPlaying = () => { cleanup(); resolve(); };
           const onError = () => { cleanup(); reject(new Error("تعذر بدء تشغيل الفيديو.")); };
           const cleanup = () => {
-            video.removeEventListener("playing", onPlaying);
-            video.removeEventListener("error", onError);
+            renderVideo!.removeEventListener("playing", onPlaying);
+            renderVideo!.removeEventListener("error", onError);
           };
-          video.addEventListener("playing", onPlaying, { once: true });
-          video.addEventListener("error", onError, { once: true });
+          renderVideo!.addEventListener("playing", onPlaying, { once: true });
+          renderVideo!.addEventListener("error", onError, { once: true });
           window.setTimeout(() => { cleanup(); reject(new Error("الفيديو لم يبدأ؛ تحقق من إمكانية تشغيله في المعاينة.")); }, 5000);
         });
       }
@@ -259,7 +278,9 @@ export default function App() {
     } finally {
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
       setBusy(false);
-      if (video) { video.pause(); setPlaying(false); }
+      if (renderVideo) { renderVideo.pause(); renderVideo.removeAttribute("src"); renderVideo.load(); renderVideo.remove(); }
+      renderStream?.getTracks().forEach((track) => track.stop());
+      setPlaying(false);
     }
   };
 
