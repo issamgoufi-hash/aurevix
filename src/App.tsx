@@ -267,9 +267,9 @@ export default function App() {
     <div style={styles.shell}>
     <style>{`
       @media (max-width: 600px) {
-        html, body, #root { height: 100%; overflow: hidden; }
-        main[dir="rtl"] { height: 100svh !important; min-height: 0 !important; padding: 8px 10px !important; overflow: hidden !important; }
-        main[dir="rtl"] > div { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+        html, body, #root { min-height: 100%; height: auto; overflow-x: hidden; overflow-y: auto; }
+        main[dir="rtl"] { min-height: 100svh !important; height: auto !important; padding: 8px 10px 88px !important; overflow: visible !important; }
+        main[dir="rtl"] > div { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 7px; }
         main[dir="rtl"] header { flex: 0 0 42px; margin: 0 0 2px !important; }
         main[dir="rtl"] header > div:first-child > div:first-child { width: 34px !important; height: 34px !important; }
         main[dir="rtl"] header > div:first-child > div:last-child > div:first-child { font-size: 17px !important; }
@@ -290,7 +290,7 @@ export default function App() {
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:last-child { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(3) label { margin-top: 8px !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
-        main[dir="rtl"] > div > button { flex: 0 0 46px; padding: 9px !important; font-size: 13px !important; }
+        main[dir="rtl"] > div > button { flex: 0 0 46px; padding: 9px !important; font-size: 13px !important; position: sticky; bottom: 8px; z-index: 20; box-shadow: 0 4px 22px rgba(0,0,0,.55); }
         main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 0 0 5px !important; padding: 9px !important; font-size: 11px !important; }
         main[dir="rtl"] [role="status"] strong { font-size: 22px !important; }
         main[dir="rtl"] > div > button { order: 4; }
@@ -302,6 +302,7 @@ export default function App() {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
         main[dir="rtl"] video { height: 29svh !important; max-height: 29svh !important; min-height: 190px !important; }
         main[dir="rtl"] > div { gap: 5px; }
+        main[dir="rtl"] { padding-bottom: 88px !important; }
       }
     `}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 28 }}>
