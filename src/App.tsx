@@ -454,6 +454,33 @@ export default function App() {
           padding:4px 8px !important; font-size:10px !important;
         }
       }
+
+      @media (max-width: 600px) {
+        /* CapCut-like large preview stage without native overlay controls. */
+        main[dir="rtl"] .preview-panel { padding:6px !important; }
+        main[dir="rtl"] .preview-panel video {
+          display:block !important;
+          width:min(100%, calc((100vw - 32px) * 9 / 16)) !important;
+          height:min(78svh, calc((100vw - 32px) * 16 / 9)) !important;
+          min-height:0 !important;
+          max-height:78svh !important;
+          aspect-ratio:9 / 16 !important;
+          object-fit:contain !important;
+          margin:0 auto !important;
+          border-radius:10px !important;
+          background:#020307 !important;
+        }
+        main[dir="rtl"] .preview-panel > div[style*="margin-top: 15px"] {
+          display:flex !important; flex-direction:column !important; align-items:stretch !important;
+        }
+        main[dir="rtl"] .preview-panel > div[style*="margin-top: 15px"] > div {
+          position:relative !important; inset:auto !important; margin-top:7px !important;
+        }
+        main[dir="rtl"] .preview-panel button {
+          min-height:32px !important; height:32px !important;
+          padding:4px 10px !important; font-size:11px !important;
+        }
+      }
     `}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -475,7 +502,7 @@ export default function App() {
           <input type="file" accept="video/*" hidden onChange={(event) => chooseFile(event.target.files?.[0])}/>
         </label>
         {url && <div style={{ marginTop: 15 }}>
-          <video ref={videoRef} src={url} controls playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} style={{ width: "100%", maxHeight: 440, objectFit: "contain", borderRadius: 12, background: "#050506", filter: combinedFilter }}/>
+          <video ref={videoRef} playsInline src={url} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} style={{ width: "100%", maxHeight: 440, objectFit: "contain", borderRadius: 12, background: "#050506", filter: combinedFilter }}/>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
             <span style={styles.muted}>معاينة مباشرة للمظهر المختار</span>
             <button onClick={togglePreview} style={{ ...styles.button, padding: "8px 12px", display: "flex", alignItems: "center", gap: 6 }}>{playing ? <Pause size={15}/> : <Play size={15}/>} {playing ? "إيقاف" : "تشغيل"}</button>
