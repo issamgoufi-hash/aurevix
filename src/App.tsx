@@ -69,6 +69,7 @@ export default function App() {
     exportStartedAt.current = Date.now();
     setStatus("جارٍ تجهيز الفيديو…");
     setExportUrl("");
+    let countdownTimer: number | undefined;
     try {
       const width = 1080;
       const height = 1920;
@@ -157,12 +158,26 @@ export default function App() {
         setRemaining("جارٍ حساب الوقت…");
       }
       await video.play();
+      const countdownStart = Date.now();
+      const countdownDuration = Math.max(1, video.duration || 1);
+      const updateCountdown = () => {
+        const elapsed = Math.max(0, (Date.now() - countdownStart) / 1000);
+        const left = Math.max(0, Math.ceil(countdownDuration - elapsed));
+        const percent = Math.min(99, Math.floor((elapsed / countdownDuration) * 100));
+        const mins = Math.floor(left / 60);
+        const secs = left % 60;
+        setProgress(percent);
+        setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
+      };
+      updateCountdown();
+      countdownTimer = window.setInterval(updateCountdown, 250);
       recorder.start(250);
       draw();
       await new Promise<void>((resolve) => {
         video.onended = () => resolve();
         video.onerror = () => resolve();
       });
+      if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       recorder.stop();
       video.pause();
@@ -178,6 +193,7 @@ export default function App() {
       setRemaining("—");
       setStatus(error instanceof Error ? error.message : "تعذر تصدير الفيديو.");
     } finally {
+      if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
       setBusy(false);
       if (video) { video.pause(); setPlaying(false); }
     }
