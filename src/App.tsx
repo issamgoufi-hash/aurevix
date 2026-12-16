@@ -25,6 +25,9 @@ export default function App() {
   const [url, setUrl] = useState("");
   const [look, setLook] = useState<Look>("cinematic");
   const [title, setTitle] = useState("");
+  const defaults = { exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0, saturation: 0, vibrance: 0, temperature: 0, sharpness: 0, vignette: 0 };
+  const [adjust, setAdjust] = useState(defaults);
+  const [autoApplied, setAutoApplied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [remaining, setRemaining] = useState("جارٍ حساب الوقت…");
@@ -36,6 +39,11 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rafRef = useRef<number | null>(null);
   const currentLook = looks.find((item) => item.id === look) ?? looks[0];
+  const adjustmentFilter = `brightness(${Math.max(.25, 1 + (adjust.exposure + adjust.brightness) / 100)}) contrast(${Math.max(.25, 1 + adjust.contrast / 100)}) saturate(${Math.max(0, 1 + (adjust.saturation + adjust.vibrance * .55) / 100)}) sepia(${Math.max(0, adjust.temperature / 220)})`;
+  const combinedFilter = `${currentLook.filter} ${adjustmentFilter}`;
+  const setAdjustment = (key: keyof typeof defaults, value: number) => setAdjust((old) => ({ ...old, [key]: value }));
+  const resetAdjustments = () => { setAdjust(defaults); setLook("natural"); setAutoApplied(false); };
+  const autoEnhance = () => { const video=videoRef.current; if(!video || !video.videoWidth){setStatus("حمّل الفيديو وانتظر ظهور المعاينة أولاً.");return;} const sample=document.createElement("canvas");sample.width=48;sample.height=48;const c=sample.getContext("2d",{willReadFrequently:true});if(!c)return;try{c.drawImage(video,0,0,48,48);const p=c.getImageData(0,0,48,48).data;let total=0,hi=0,lo=0;for(let i=0;i<p.length;i+=4){const y=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];total+=y;if(y>220)hi++;if(y<45)lo++;}const mean=total/(p.length/4);setAdjust({...defaults,exposure:Math.max(-18,Math.min(18,Math.round((118-mean)*.22))),contrast:mean<90?16:9,highlights:-Math.min(35,Math.round(hi/(p.length/4)*100)),shadows:Math.min(35,Math.round(lo/(p.length/4)*42)),saturation:8,vibrance:12,temperature:mean<95?-5:3,vignette:8});setLook("natural");setAutoApplied(true);setStatus("تم تحليل إطار من الفيديو وتطبيق تحسين تلقائي مبدئي.");}catch{setStatus("تعذر تحليل الإطار؛ يمكنك التعديل يدوياً.");}};
 
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
@@ -126,7 +134,7 @@ export default function App() {
         const cropH = height / scale;
         const sx = (sourceW - cropW) / 2;
         const sy = (sourceH - cropH) / 2;
-        ctx.filter = currentLook.filter;
+        ctx.filter = combinedFilter;
         ctx.drawImage(renderVideo, sx, sy, cropW, cropH, 0, 0, width, height);
         ctx.filter = "none";
         if (["cinematic", "vintage", "luxury", "film", "sunset"].includes(look)) {
@@ -351,7 +359,7 @@ export default function App() {
           <input type="file" accept="video/*" hidden onChange={(event) => chooseFile(event.target.files?.[0])}/>
         </label>
         {url && <div style={{ marginTop: 15 }}>
-          <video ref={videoRef} src={url} controls playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} style={{ width: "100%", maxHeight: 440, objectFit: "contain", borderRadius: 12, background: "#050506", filter: currentLook.filter }}/>
+          <video ref={videoRef} src={url} controls playsInline onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} style={{ width: "100%", maxHeight: 440, objectFit: "contain", borderRadius: 12, background: "#050506", filter: combinedFilter }}/>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
             <span style={styles.muted}>معاينة مباشرة للمظهر المختار</span>
             <button onClick={togglePreview} style={{ ...styles.button, padding: "8px 12px", display: "flex", alignItems: "center", gap: 6 }}>{playing ? <Pause size={15}/> : <Play size={15}/>} {playing ? "إيقاف" : "تشغيل"}</button>
@@ -360,6 +368,12 @@ export default function App() {
       </section>
 
       <section style={{ ...styles.panel, marginBottom: 16 }}>
+        <div style={{fontWeight:900,fontSize:17,marginBottom:8}}>تحسين تلقائي ذكي</div>
+        <button onClick={autoEnhance} disabled={!url || busy} style={{...styles.button,width:"100%",background:"#d8bd82",marginBottom:16}}>✦ {autoApplied?"إعادة التحسين التلقائي":"تحسين تلقائي للفيديو"}</button>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><b>أدوات ضبط الألوان والإضاءة</b><button onClick={resetAdjustments} style={{...styles.button,padding:"7px 10px",fontSize:11}}>إعادة ضبط</button></div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12,marginBottom:18}}>
+          {([[ "exposure","التعريض" ],[ "brightness","السطوع" ],[ "contrast","التباين" ],[ "highlights","الإضاءات" ],[ "shadows","الظلال" ],[ "whites","الأبيض" ],[ "blacks","الأسود" ],[ "saturation","التشبع" ],[ "vibrance","الحيوية" ],[ "temperature","حرارة اللون" ],[ "sharpness","الحدة" ],[ "vignette","تظليل الأطراف" ]] as [keyof typeof defaults,string][]).map(([key,label])=><label key={key} style={{fontSize:12,color:"#e8eaf2"}}><span style={{display:"flex",justifyContent:"space-between",marginBottom:5}}><b>{label}</b><span>{adjust[key]}</span></span><input type="range" min={-100} max={100} value={adjust[key]} disabled={!url||busy} onChange={e=>setAdjustment(key,Number(e.target.value))} style={{width:"100%",accentColor:"#d8bd82"}}/></label>)}
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, marginBottom: 13 }}><WandSparkles size={18}/> 2. اختر التحسين التلقائي</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
           {looks.map((item) => <button key={item.id} onClick={() => setLook(item.id)} style={{ textAlign: "right", border: look === item.id ? "1px solid #f4f4f5" : "1px solid #343847", background: look === item.id ? "#292d3a" : "#10121a", color: "#f7f7fb", borderRadius: 12, padding: 13, cursor: "pointer" }}>
