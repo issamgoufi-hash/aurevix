@@ -281,7 +281,7 @@ export default function App() {
         main[dir="rtl"] > div > section:nth-of-type(2) > div:first-child,
         main[dir="rtl"] > div > section:nth-of-type(3) > div:first-child { margin-bottom: 7px !important; font-size: 12px !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) label { min-height: 44px !important; font-size: 11px !important; }
-        main[dir="rtl"] video { height: 20svh !important; max-height: 20svh !important; min-height: 118px !important; width: 100% !important; object-fit: contain !important; }
+        main[dir="rtl"] video { height: 30svh !important; max-height: 30svh !important; min-height: 180px !important; width: 100% !important; object-fit: contain !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) > div[style*="margin-top: 15px"] { margin-top: 7px !important; }
         main[dir="rtl"] > div > section:nth-of-type(2) button { padding: 6px 9px !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) { display: flex !important; flex-wrap: nowrap !important; gap: 5px !important; overflow-x: auto !important; overflow-y: hidden !important; padding: 2px 0 7px !important; scrollbar-width: thin; }
@@ -289,6 +289,9 @@ export default function App() {
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:first-child { justify-content: center !important; font-size: 10px !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) > div:nth-child(2) button > div:last-child { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(3) label { margin-top: 8px !important; font-size: 10px !important; }
+        main[dir="rtl"] > div > section:last-of-type { display: block !important; visibility: visible !important; position: relative !important; margin: 12px 0 90px !important; padding: 14px !important; }
+        main[dir="rtl"] > div > section:last-of-type video { display: block !important; height: 38svh !important; max-height: 38svh !important; min-height: 220px !important; object-fit: contain !important; }
+        main[dir="rtl"] > div > section:last-of-type a { display: flex !important; visibility: visible !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
         main[dir="rtl"] > div > button { position: fixed !important; left: 12px !important; right: 12px !important; bottom: 10px !important; width: calc(100% - 24px) !important; height: 46px !important; min-height: 46px !important; padding: 8px !important; font-size: 13px !important; z-index: 1000 !important; box-shadow: 0 4px 22px rgba(0,0,0,.7); }
         main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 0 0 5px !important; padding: 9px !important; font-size: 11px !important; }
@@ -300,7 +303,8 @@ export default function App() {
       }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
-        main[dir="rtl"] video { height: 18svh !important; max-height: 18svh !important; min-height: 105px !important; }
+        main[dir="rtl"] > div > section:nth-of-type(2) video { height: 25svh !important; max-height: 25svh !important; min-height: 150px !important; }
+        main[dir="rtl"] > div > section:last-of-type video { height: 32svh !important; max-height: 32svh !important; min-height: 190px !important; }
         main[dir="rtl"] > div { gap: 5px; }
         main[dir="rtl"] { padding-bottom: 88px !important; }
       }
