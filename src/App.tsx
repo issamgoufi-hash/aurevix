@@ -376,6 +376,17 @@ export default function App() {
         }
         main[dir="rtl"] > div > section:nth-of-type(3) button { min-height: 34px !important; }
       }
+
+      @media (max-width: 600px) {
+        main[dir="rtl"] .preview-panel { padding: 8px !important; margin-bottom: 10px !important; }
+        main[dir="rtl"] .preview-panel video { display:block !important; width:100% !important; height:58svh !important; min-height:340px !important; max-height:620px !important; object-fit:contain !important; background:#020307 !important; }
+        main[dir="rtl"] .adjust-panel { padding:10px !important; }
+        main[dir="rtl"] .adjust-panel .look-list { display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:5px !important; max-height:230px !important; overflow-y:auto !important; overflow-x:hidden !important; padding:4px !important; -webkit-overflow-scrolling:touch !important; overscroll-behavior:contain !important; scrollbar-width:thin !important; }
+        main[dir="rtl"] .adjust-panel .look-button { display:flex !important; flex:0 0 36px !important; width:100% !important; min-width:0 !important; min-height:36px !important; height:36px !important; box-sizing:border-box !important; padding:5px 10px !important; border-radius:8px !important; text-align:right !important; align-items:center !important; }
+        main[dir="rtl"] .adjust-panel .look-button > div:first-child { display:flex !important; width:100% !important; margin:0 !important; font-size:11px !important; align-items:center !important; }
+        main[dir="rtl"] .adjust-panel .look-button > div:last-child { display:none !important; }
+        main[dir="rtl"] .adjust-panel button { min-height:34px !important; }
+      }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(2) video { height: 25svh !important; max-height: 25svh !important; min-height: 150px !important; }
@@ -397,7 +408,7 @@ export default function App() {
         <p style={styles.muted}>ارفع الفيديو، اختر اللمسة التي تناسبه، ثم صدّر نسخة عمودية جاهزة للمشاركة.</p>
       </section>
 
-      <section style={{ ...styles.panel, marginBottom: 16 }}>
+      <section className="preview-panel" style={{ ...styles.panel, marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, marginBottom: 13 }}><Upload size={18}/> 1. أضف الفيديو</div>
         <label style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 76, border: "1px dashed #555b70", borderRadius: 13, background: "#10121a", cursor: "pointer", color: "#e9eaf1", fontWeight: 700 }}>
           <Upload size={20}/> {file ? file.name : "اضغط لاختيار فيديو من هاتفك"}
@@ -412,7 +423,7 @@ export default function App() {
         </div>}
       </section>
 
-      <section style={{ ...styles.panel, marginBottom: 16 }}>
+      <section className="adjust-panel" style={{ ...styles.panel, marginBottom: 16 }}>
         <div style={{fontWeight:900,fontSize:17,marginBottom:8}}>تحسين تلقائي ذكي</div>
         <button onClick={autoEnhance} disabled={!url || busy} style={{...styles.button,width:"100%",background:"#d8bd82",marginBottom:16}}>✦ {autoApplied?"إعادة التحسين التلقائي":"تحسين تلقائي للفيديو"}</button>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}><b>أدوات ضبط الألوان والإضاءة</b><button onClick={resetAdjustments} style={{...styles.button,padding:"7px 10px",fontSize:11}}>إعادة ضبط</button></div>
@@ -420,8 +431,8 @@ export default function App() {
           {([[ "exposure","التعريض" ],[ "brightness","السطوع" ],[ "contrast","التباين" ],[ "highlights","الإضاءات" ],[ "shadows","الظلال" ],[ "whites","الأبيض" ],[ "blacks","الأسود" ],[ "saturation","التشبع" ],[ "vibrance","الحيوية" ],[ "temperature","حرارة اللون" ],[ "sharpness","الحدة" ],[ "vignette","تظليل الأطراف" ]] as [keyof typeof defaults,string][]).map(([key,label])=><label key={key} style={{fontSize:12,color:"#e8eaf2"}}><span style={{display:"flex",justifyContent:"space-between",marginBottom:5}}><b>{label}</b><span>{adjust[key]}</span></span><input type="range" min={-100} max={100} value={adjust[key]} disabled={!url||busy} onChange={e=>setAdjustment(key,Number(e.target.value))} style={{width:"100%",accentColor:"#d8bd82"}}/></label>)}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, marginBottom: 13 }}><WandSparkles size={18}/> 2. اختر التحسين التلقائي</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
-          {looks.map((item) => <button key={item.id} onClick={() => setLook(item.id)} style={{ textAlign: "right", border: look === item.id ? "1px solid #f4f4f5" : "1px solid #343847", background: look === item.id ? "#292d3a" : "#10121a", color: "#f7f7fb", borderRadius: 12, padding: 13, cursor: "pointer" }}>
+        <div className="look-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: 9 }}>
+          {looks.map((item) => <button className="look-button" key={item.id} onClick={() => setLook(item.id)} style={{ textAlign: "right", border: look === item.id ? "1px solid #f4f4f5" : "1px solid #343847", background: look === item.id ? "#292d3a" : "#10121a", color: "#f7f7fb", borderRadius: 12, padding: 13, cursor: "pointer" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontWeight: 800, marginBottom: 5 }}>{item.name}{look === item.id && <CheckCircle2 size={16}/>}</div>
             <div style={{ ...styles.muted, fontSize: 11 }}>{item.description}</div>
           </button>)}
