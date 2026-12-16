@@ -460,10 +460,10 @@ export default function App() {
         main[dir="rtl"] .preview-panel { padding:6px !important; }
         main[dir="rtl"] .preview-panel video {
           display:block !important;
-          width:min(100%, calc((100vw - 32px) * 9 / 16)) !important;
-          height:min(78svh, calc((100vw - 32px) * 16 / 9)) !important;
-          min-height:0 !important;
-          max-height:78svh !important;
+          width:100% !important;
+          height:78svh !important;
+          min-height:420px !important;
+          max-height:820px !important;
           aspect-ratio:9 / 16 !important;
           object-fit:contain !important;
           margin:0 auto !important;
