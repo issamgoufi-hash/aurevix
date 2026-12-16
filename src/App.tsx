@@ -331,6 +331,22 @@ export default function App() {
         main[dir="rtl"] footer { display: none !important; }
         main[dir="rtl"] canvas { display: block !important; position: fixed !important; width: 2px !important; height: 2px !important; left: 0 !important; top: 0 !important; opacity: 0.01 !important; pointer-events: none !important; z-index: -1 !important; }
       }
+      @media (max-width: 600px) {
+        main[dir="rtl"] { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+        main[dir="rtl"] > div { padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
+        main[dir="rtl"] > div > button {
+          bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+          left: 10px !important; right: 10px !important;
+          width: calc(100% - 20px) !important;
+          height: 42px !important; min-height: 42px !important;
+          max-height: 42px !important; padding: 5px 10px !important;
+          font-size: 12px !important; border-radius: 10px !important;
+        }
+        main[dir="rtl"] section button { min-height: 34px; font-size: 11px; }
+        main[dir="rtl"] section[style*="linear-gradient"] button { min-height: 38px !important; height: 38px !important; }
+        main[dir="rtl"] input[type="range"] { height: 24px; margin: 0; }
+        main[dir="rtl"] section { scroll-margin-bottom: 100px; }
+      }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
         main[dir="rtl"] > div > section:nth-of-type(2) video { height: 25svh !important; max-height: 25svh !important; min-height: 150px !important; }
