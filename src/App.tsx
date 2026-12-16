@@ -416,6 +416,44 @@ export default function App() {
           width:100% !important; padding:4px 9px !important; font-size:11px !important;
         }
       }
+
+      @media (max-width: 600px) {
+        /* Larger portrait preview; keep playback controls below the frame. */
+        main[dir="rtl"] .preview-panel { padding:8px !important; }
+        main[dir="rtl"] .preview-panel video {
+          display:block !important;
+          width:min(100%, calc(74svh * 9 / 16)) !important;
+          height:74svh !important;
+          min-height:0 !important;
+          max-height:74svh !important;
+          aspect-ratio:9 / 16 !important;
+          object-fit:contain !important;
+          margin:0 auto !important;
+          background:#020307 !important;
+        }
+        main[dir="rtl"] .preview-panel > div[style*="margin-top: 15px"] {
+          display:flex !important; flex-direction:column !important; align-items:stretch !important;
+        }
+        main[dir="rtl"] .preview-panel > div[style*="margin-top: 15px"] > div {
+          position:relative !important; inset:auto !important; margin-top:8px !important;
+        }
+        main[dir="rtl"] .preview-panel button {
+          min-height:30px !important; height:30px !important;
+          padding:4px 9px !important; font-size:10px !important;
+        }
+        main[dir="rtl"] > div > button {
+          left:18px !important; right:18px !important;
+          width:calc(100% - 36px) !important;
+          height:36px !important; min-height:36px !important; max-height:36px !important;
+          bottom:calc(6px + env(safe-area-inset-bottom)) !important;
+          padding:4px 8px !important; font-size:11px !important;
+          border-radius:9px !important;
+        }
+        main[dir="rtl"] .adjust-panel button {
+          min-height:30px !important; height:30px !important;
+          padding:4px 8px !important; font-size:10px !important;
+        }
+      }
     `}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
