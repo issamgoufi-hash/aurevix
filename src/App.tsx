@@ -268,8 +268,8 @@ export default function App() {
     <style>{`
       @media (max-width: 600px) {
         html, body, #root { min-height: 100%; height: auto; overflow-x: hidden; overflow-y: auto; }
-        main[dir="rtl"] { min-height: 100svh !important; height: auto !important; padding: 8px 10px 88px !important; overflow: visible !important; }
-        main[dir="rtl"] > div { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 5px; padding-bottom: 68px; }
+        main[dir="rtl"] { min-height: 100svh !important; height: auto !important; padding: 8px 10px 112px !important; overflow: visible !important; }
+        main[dir="rtl"] > div { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 5px; padding-bottom: 92px; }
         main[dir="rtl"] header { flex: 0 0 42px; margin: 0 0 2px !important; }
         main[dir="rtl"] header > div:first-child > div:first-child { width: 34px !important; height: 34px !important; }
         main[dir="rtl"] header > div:first-child > div:last-child > div:first-child { font-size: 17px !important; }
@@ -294,7 +294,7 @@ export default function App() {
         main[dir="rtl"] > div > section:last-of-type a { display: flex !important; visibility: visible !important; }
         main[dir="rtl"] > div > section:nth-of-type(3) input { padding: 9px !important; margin-top: 5px !important; font-size: 12px !important; }
         main[dir="rtl"] > div > button { position: fixed !important; left: 12px !important; right: 12px !important; bottom: 10px !important; width: calc(100% - 24px) !important; height: 46px !important; min-height: 46px !important; padding: 8px !important; font-size: 13px !important; z-index: 1000 !important; box-shadow: 0 4px 22px rgba(0,0,0,.7); }
-        main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 0 0 5px !important; padding: 9px !important; font-size: 11px !important; }
+        main[dir="rtl"] [role="status"] { flex: 0 0 auto; margin: 8px 0 12px !important; padding: 12px !important; font-size: 12px !important; display: block !important; visibility: visible !important; position: relative !important; z-index: 5 !important; min-height: 48px !important; background: #1b2030 !important; border: 1px solid #59627a !important; }
         main[dir="rtl"] [role="status"] strong { font-size: 22px !important; }
         main[dir="rtl"] > div > button { order: 4; }
         main[dir="rtl"] [role="status"] { order: 3; }
