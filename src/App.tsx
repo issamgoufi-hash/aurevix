@@ -394,6 +394,28 @@ export default function App() {
         main[dir="rtl"] > div { gap: 5px; }
         main[dir="rtl"] { padding-bottom: 88px !important; }
       }
+      @media (max-width: 600px) {
+        main[dir="rtl"] .preview-panel { position:relative !important; z-index:2 !important; }
+        main[dir="rtl"] .preview-panel video {
+          display:block !important; width:100% !important; aspect-ratio:9 / 16 !important;
+          height:auto !important; min-height:0 !important; max-height:68svh !important;
+          object-fit:contain !important; margin-inline:auto !important; background:#020307 !important;
+        }
+        main[dir="rtl"] .adjust-panel {
+          max-height:36svh !important; min-height:150px !important;
+          overflow-y:auto !important; overflow-x:hidden !important;
+          overscroll-behavior:contain !important; -webkit-overflow-scrolling:touch !important;
+          scrollbar-width:thin !important; touch-action:pan-y !important; position:relative !important;
+        }
+        main[dir="rtl"] .adjust-panel .look-list {
+          display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important;
+          gap:5px !important; max-height:none !important; overflow:visible !important; padding:2px !important;
+        }
+        main[dir="rtl"] .adjust-panel .look-button {
+          flex:0 0 34px !important; height:34px !important; min-height:34px !important;
+          width:100% !important; padding:4px 9px !important; font-size:11px !important;
+        }
+      }
     `}</style>
       <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
