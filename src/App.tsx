@@ -157,9 +157,9 @@ export default function App() {
       } else {
         setRemaining("جارٍ حساب الوقت…");
       }
-      await video.play();
+      const countdownDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+      if (!countdownDuration) throw new Error("تعذر قراءة مدة الفيديو. أعد تحميل الفيديو ثم حاول مجددًا.");
       const countdownStart = Date.now();
-      const countdownDuration = Math.max(1, video.duration || 1);
       const updateCountdown = () => {
         const elapsed = Math.max(0, (Date.now() - countdownStart) / 1000);
         const left = Math.max(0, Math.ceil(countdownDuration - elapsed));
@@ -172,11 +172,13 @@ export default function App() {
       updateCountdown();
       countdownTimer = window.setInterval(updateCountdown, 250);
       recorder.start(250);
-      draw();
-      await new Promise<void>((resolve) => {
+      const playbackEnded = new Promise<void>((resolve) => {
         video.onended = () => resolve();
         video.onerror = () => resolve();
       });
+      await video.play();
+      draw();
+      await playbackEnded;
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       recorder.stop();
