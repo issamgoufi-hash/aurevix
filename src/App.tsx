@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Film, Upload, WandSparkles, Download, Play, Pause, CheckCircle2 } from "lucide-react";
 
-type Look = "cinematic" | "bright" | "dramatic" | "natural";
+type Look = "cinematic" | "bright" | "dramatic" | "natural" | "vintage" | "luxury" | "film" | "cool" | "sunset";
 const looks: { id: Look; name: string; description: string; filter: string }[] = [
   { id: "cinematic", name: "سينمائي", description: "تدرج سينمائي وظلال عميقة وإضاءات دافئة", filter: "contrast(1.22) saturate(1.08) brightness(1.015) sepia(.10)" },
   { id: "bright", name: "مشرق", description: "سطوع وألوان أكثر حيوية", filter: "brightness(1.12) contrast(1.06) saturate(1.22)" },
   { id: "dramatic", name: "درامي", description: "ظلال أعمق وتباين قوي", filter: "contrast(1.3) saturate(.88) brightness(.96)" },
   { id: "natural", name: "طبيعي", description: "تحسين خفيف مع الحفاظ على الألوان", filter: "contrast(1.06) saturate(1.05) brightness(1.03)" },
+  { id: "vintage", name: "سنوات قديمة", description: "دفء كلاسيكي وبهتان فيلم قديم", filter: "sepia(.42) contrast(1.12) saturate(.78) brightness(1.04)" },
+  { id: "luxury", name: "ذهبي فاخر", description: "إضاءة ذهبية دافئة ولمعان راقٍ", filter: "sepia(.18) saturate(1.28) contrast(1.16) brightness(1.10)" },
+  { id: "film", name: "فيلم كلاسيكي", description: "ألوان هادئة وتباين شبيه بالأفلام", filter: "contrast(1.18) saturate(.72) brightness(1.02)" },
+  { id: "cool", name: "أزرق بارد", description: "إضاءة باردة ومظهر عصري", filter: "hue-rotate(12deg) saturate(1.12) contrast(1.12) brightness(1.03)" },
+  { id: "sunset", name: "غروب دافئ", description: "وهج برتقالي ناعم وألوان غروب", filter: "sepia(.22) saturate(1.35) contrast(1.08) brightness(1.06)" },
 ];
 const styles = {
   page: { minHeight: "100vh", background: "#090a0f", color: "#f7f7fb", fontFamily: "Arial, sans-serif", padding: "22px 16px 48px" } as const,
@@ -105,22 +110,42 @@ export default function App() {
         ctx.filter = currentLook.filter;
         ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, width, height);
         ctx.filter = "none";
-        if (look === "cinematic") {
+        if (["cinematic", "vintage", "luxury", "film", "sunset"].includes(look)) {
           ctx.save();
           ctx.globalCompositeOperation = "soft-light";
-          const warm = ctx.createLinearGradient(0, 0, 0, height);
-          warm.addColorStop(0, "rgba(255,190,125,.13)");
-          warm.addColorStop(.48, "rgba(0,0,0,0)");
-          warm.addColorStop(1, "rgba(15,35,55,.20)");
-          ctx.fillStyle = warm;
+          const tone = ctx.createLinearGradient(0, 0, 0, height);
+          if (look === "vintage") {
+            tone.addColorStop(0, "rgba(255,205,145,.24)");
+            tone.addColorStop(.55, "rgba(180,130,75,.08)");
+            tone.addColorStop(1, "rgba(75,48,28,.22)");
+          } else if (look === "luxury") {
+            tone.addColorStop(0, "rgba(255,205,115,.34)");
+            tone.addColorStop(.5, "rgba(255,180,75,.10)");
+            tone.addColorStop(1, "rgba(95,55,20,.12)");
+          } else if (look === "sunset") {
+            tone.addColorStop(0, "rgba(255,145,75,.30)");
+            tone.addColorStop(.55, "rgba(235,105,55,.10)");
+            tone.addColorStop(1, "rgba(55,35,65,.16)");
+          } else if (look === "film") {
+            tone.addColorStop(0, "rgba(220,205,175,.12)");
+            tone.addColorStop(.5, "rgba(80,90,95,.05)");
+            tone.addColorStop(1, "rgba(20,35,45,.18)");
+          } else {
+            tone.addColorStop(0, "rgba(255,190,125,.13)");
+            tone.addColorStop(.48, "rgba(0,0,0,0)");
+            tone.addColorStop(1, "rgba(15,35,55,.20)");
+          }
+          ctx.fillStyle = tone;
           ctx.fillRect(0, 0, width, height);
-          ctx.globalCompositeOperation = "multiply";
-          const vignette = ctx.createRadialGradient(width / 2, height / 2, height * .20, width / 2, height / 2, height * .72);
-          vignette.addColorStop(0, "rgba(0,0,0,0)");
-          vignette.addColorStop(.72, "rgba(0,0,0,.10)");
-          vignette.addColorStop(1, "rgba(0,0,0,.48)");
-          ctx.fillStyle = vignette;
-          ctx.fillRect(0, 0, width, height);
+          if (look === "cinematic" || look === "vintage" || look === "film") {
+            ctx.globalCompositeOperation = "multiply";
+            const vignette = ctx.createRadialGradient(width / 2, height / 2, height * .20, width / 2, height / 2, height * .72);
+            vignette.addColorStop(0, "rgba(0,0,0,0)");
+            vignette.addColorStop(.72, "rgba(0,0,0,.10)");
+            vignette.addColorStop(1, look === "vintage" ? "rgba(45,25,10,.34)" : "rgba(0,0,0,.38)");
+            ctx.fillStyle = vignette;
+            ctx.fillRect(0, 0, width, height);
+          }
           ctx.restore();
         }
         if (title.trim()) {
