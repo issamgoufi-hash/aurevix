@@ -352,12 +352,12 @@ export default function App() {
 
       {status && <div role="status" style={{ ...styles.panel, marginTop: 8, marginBottom: 8, padding: 12, color: "#dce0ed", fontSize: 13, flexShrink: 0 }}>
         <div>{status}</div>
-        {(busy || progress === 100) && <div style={{ marginTop: 10 }}>
+        {file && <div style={{ marginTop: 10, display: "block", visibility: "visible" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8, fontSize: 13 }}>
             <span>{busy ? "التقدم · المتبقي تقريبًا: " + remaining : "اكتمل التصدير"}</span><strong style={{ fontSize: 20, lineHeight: 1, color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{progress}%</strong>
           </div>
-          <div style={{ height: 12, width: "100%", background: "#303443", borderRadius: 20, overflow: "hidden" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-            <div style={{ height: "100%", width: progress + "%", background: "#f4f4f5", borderRadius: 20, transition: "width .2s linear" }} />
+          <div style={{ height: 14, width: "100%", background: "#454b5e", border: "1px solid #78819a", boxSizing: "border-box", borderRadius: 20, overflow: "hidden", display: "block" }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div style={{ height: "100%", width: progress + "%", minWidth: busy ? "4px" : "0", background: "#45e0a8", borderRadius: 20, transition: "width .2s linear" }} />
           </div>
         </div>}
       </div>}
