@@ -92,7 +92,7 @@ export default function App() {
       renderVideo.playsInline = true;
       renderVideo.muted = false;
       renderVideo.setAttribute("webkit-playsinline", "true");
-      Object.assign(renderVideo.style, { position: "fixed", width: "2px", height: "2px", opacity: "0.01", left: "-10px", bottom: "0", pointerEvents: "none" });
+      Object.assign(renderVideo.style, { position: "fixed", width: "2px", height: "2px", opacity: "0.01", left: "0", top: "0", zIndex: "-1", pointerEvents: "none" });
       document.body.appendChild(renderVideo);
       await new Promise<void>((resolve, reject) => {
         if (renderVideo!.readyState >= 2 && renderVideo!.videoWidth > 0) { resolve(); return; }
@@ -184,7 +184,7 @@ export default function App() {
           const secs = secondsLeft % 60;
           setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
         }
-        rafRef.current = requestAnimationFrame(draw);
+        rafRef.current = window.setTimeout(draw, 16) as unknown as number;
       };
       renderVideo!.pause();
       await new Promise<void>((resolve, reject) => {
@@ -261,7 +261,7 @@ export default function App() {
       draw();
       await playbackEnded;
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current !== null) window.clearTimeout(rafRef.current);
       recorder.stop();
       renderVideo!.pause();
       setPlaying(false);
@@ -277,6 +277,7 @@ export default function App() {
       setStatus(error instanceof Error ? error.message : "تعذر تصدير الفيديو.");
     } finally {
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
+      if (rafRef.current !== null) window.clearTimeout(rafRef.current);
       setBusy(false);
       if (renderVideo) { renderVideo.pause(); renderVideo.removeAttribute("src"); renderVideo.load(); renderVideo.remove(); }
       renderStream?.getTracks().forEach((track) => track.stop());
@@ -320,7 +321,7 @@ export default function App() {
         main[dir="rtl"] > div > button { order: 4; }
         main[dir="rtl"] [role="status"] { order: 3; }
         main[dir="rtl"] footer { display: none !important; }
-        main[dir="rtl"] canvas { display: none !important; }
+        main[dir="rtl"] canvas { display: block !important; position: fixed !important; width: 2px !important; height: 2px !important; left: 0 !important; top: 0 !important; opacity: 0.01 !important; pointer-events: none !important; z-index: -1 !important; }
       }
       @media (max-height: 700px) and (max-width: 600px) {
         main[dir="rtl"] > div > section:first-of-type { display: none; }
