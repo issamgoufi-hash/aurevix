@@ -159,24 +159,25 @@ export default function App() {
       }
       const countdownDuration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
       if (!countdownDuration) throw new Error("تعذر قراءة مدة الفيديو. أعد تحميل الفيديو ثم حاول مجددًا.");
-      const countdownStart = Date.now();
-      const updateCountdown = () => {
-        const elapsed = Math.max(0, (Date.now() - countdownStart) / 1000);
-        const left = Math.max(0, Math.ceil(countdownDuration - elapsed));
-        const percent = Math.min(99, Math.floor((elapsed / countdownDuration) * 100));
+      const updatePlaybackProgress = () => {
+        const currentTime = Math.max(0, Math.min(countdownDuration, video.currentTime || 0));
+        const left = Math.max(0, Math.ceil(countdownDuration - currentTime));
+        const percent = Math.min(99, Math.floor((currentTime / countdownDuration) * 100));
         const mins = Math.floor(left / 60);
         const secs = left % 60;
         setProgress(percent);
         setRemaining(mins > 0 ? mins + " د " + secs + " ث" : secs + " ثانية");
       };
-      updateCountdown();
-      countdownTimer = window.setInterval(updateCountdown, 250);
+      video.ontimeupdate = updatePlaybackProgress;
+      video.onseeked = updatePlaybackProgress;
       recorder.start(250);
       const playbackEnded = new Promise<void>((resolve) => {
         video.onended = () => resolve();
         video.onerror = () => resolve();
       });
       await video.play();
+      updatePlaybackProgress();
+      countdownTimer = window.setInterval(updatePlaybackProgress, 200);
       draw();
       await playbackEnded;
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
