@@ -263,7 +263,7 @@ export default function App() {
       if (countdownTimer !== undefined) window.clearInterval(countdownTimer);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       recorder.stop();
-      video.pause();
+      renderVideo!.pause();
       setPlaying(false);
       const blob = await completed;
       const result = URL.createObjectURL(blob);
