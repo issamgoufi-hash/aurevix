@@ -92,7 +92,7 @@ export default function App() {
       renderVideo.playsInline = true;
       renderVideo.muted = false;
       renderVideo.setAttribute("webkit-playsinline", "true");
-      Object.assign(renderVideo.style, { position: "fixed", width: "2px", height: "2px", opacity: "0.01", left: "0", top: "0", zIndex: "-1", pointerEvents: "none" });
+      Object.assign(renderVideo.style, { position: "fixed", width: "320px", height: "180px", maxWidth: "40vw", maxHeight: "24svh", objectFit: "contain", opacity: "0.02", left: "0", top: "0", zIndex: "0", pointerEvents: "none" });
       document.body.appendChild(renderVideo);
       await new Promise<void>((resolve, reject) => {
         if (renderVideo!.readyState >= 2 && renderVideo!.videoWidth > 0) { resolve(); return; }
